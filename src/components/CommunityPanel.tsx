@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useAppStore } from '../store/useAppStore'
 import { SEED_POSTS, SEED_TRENDING } from '../data/community'
+import { VetCheckPanelBody } from './VetCheck'
 import type { CommunityVariant, Platform } from '../types'
 
 const TABS: { key: CommunityVariant; label: string }[] = [
@@ -8,6 +9,7 @@ const TABS: { key: CommunityVariant; label: string }[] = [
   { key: 'trending', label: 'Trending' },
   { key: 'following', label: 'Following' },
   { key: 'watchout', label: 'Watch out' },
+  { key: 'vetcheck', label: '🔍 Vet check' },
 ]
 
 const PLATFORMS: Platform[] = ['instagram', 'facebook', 'tiktok', 'youtube', 'web', 'other']
@@ -165,6 +167,8 @@ export default function CommunityPanel({ initialTab }: { initialTab: CommunityVa
               </div>
             </>
           )}
+
+          {tab === 'vetcheck' && <VetCheckPanelBody />}
         </div>
 
         {adding && <AddInfluencerModal onDone={() => setAdding(false)} />}

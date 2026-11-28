@@ -111,6 +111,7 @@ select {
   grid-template-columns: repeat(6, minmax(140px, 1fr));
   grid-auto-rows: 148px;
   gap: 16px;
+  min-width: 920px;
   max-width: 1560px;
   margin: 0 auto;
 }
@@ -118,7 +119,14 @@ select {
 /* ---------- Vertical (portrait) orientation ---------- */
 .grid.orientation-vertical {
   grid-template-columns: 1fr;
+  min-width: 0;
   max-width: 480px;
+}
+
+@media (max-width: 960px) {
+  .grid {
+    margin: 0;
+  }
 }
 
 @media (max-width: 620px) {

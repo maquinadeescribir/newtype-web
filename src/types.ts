@@ -73,7 +73,7 @@ export interface CommunityPost {
   source: 'instagram' | 'facebook'
 }
 
-export type CommunityVariant = 'directory' | 'trending' | 'following' | 'watchout'
+export type CommunityVariant = 'directory' | 'trending' | 'following' | 'watchout' | 'vetcheck'
 
 export type LogKind =
   | 'app'
