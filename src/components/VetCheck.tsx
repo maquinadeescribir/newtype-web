@@ -16,7 +16,7 @@ export default function VetCheck() {
   const setActivePanel = useAppStore((s) => s.setActivePanel)
 
   return (
-    <button className="vet-fab" onClick={() => setActivePanel('community:vetcheck')} aria-label="Creator check">
+    <button className="vet-fab" onClick={() => setActivePanel('community:directory')} aria-label="Creator check">
       <span aria-hidden="true">🔍</span>
       {vetQueue.length > 0 && <span className="vet-fab-badge">{vetQueue.length}</span>}
     </button>
@@ -110,7 +110,15 @@ export function VetCheckPanelBody() {
   )
 }
 
-function VetRow({ e }: { e: VetEntry }) {
+export function VetRow({ e }: { e: VetEntry }) {
+  const vetFollowing = useAppStore((s) => s.vetFollowing)
+  const vetWatching = useAppStore((s) => s.vetWatching)
+  const toggleVetFollow = useAppStore((s) => s.toggleVetFollow)
+  const toggleVetWatch = useAppStore((s) => s.toggleVetWatch)
+  const h = e.handle.trim().replace(/^@/, '').toLowerCase()
+  const following = vetFollowing.includes(h)
+  const watching = vetWatching.includes(h)
+
   return (
     <div className="vet-row">
       <div className="vet-row-head">
@@ -130,6 +138,14 @@ function VetRow({ e }: { e: VetEntry }) {
       {(e.platform || e.followers) && (
         <div className="vet-meta">📱 {[e.platform, e.followers].filter(Boolean).join(' · ')}</div>
       )}
+      <div className="vet-actions">
+        <button className={`icon-btn${following ? ' vet-on' : ''}`} title={following ? 'Unfollow' : 'Follow'} onClick={() => toggleVetFollow(e.handle)}>
+          {following ? '★' : '☆'}
+        </button>
+        <button className={`icon-btn${watching ? ' vet-on' : ''}`} title={watching ? 'Unflag' : 'Flag for review'} onClick={() => toggleVetWatch(e.handle)}>
+          🚩
+        </button>
+      </div>
     </div>
   )
 }

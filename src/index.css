@@ -3224,6 +3224,15 @@ a.hf-item-text:hover {
   border-radius: 10px;
   padding: 10px 12px;
 }
+.vet-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  justify-content: flex-end;
+}
+.vet-actions .vet-on {
+  color: var(--accent);
+}
 .vet-row-head {
   display: flex;
   align-items: baseline;

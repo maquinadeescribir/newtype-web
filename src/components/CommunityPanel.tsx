@@ -1,39 +1,24 @@
 import { useState } from 'react'
 import { useAppStore } from '../store/useAppStore'
 import { SEED_POSTS, SEED_TRENDING } from '../data/community'
-import { VetCheckPanelBody } from './VetCheck'
+import { VetCheckPanelBody, VetRow } from './VetCheck'
+import { VET_DIRECTORY } from '../data/vetDirectory'
 import type { CommunityVariant, Platform } from '../types'
 
 const TABS: { key: CommunityVariant; label: string }[] = [
   { key: 'directory', label: 'Directory' },
-  { key: 'trending', label: 'Trending' },
   { key: 'following', label: 'Following' },
   { key: 'watchout', label: 'Watch out' },
-  { key: 'vetcheck', label: '🔍 Vet check' },
+  { key: 'trending', label: 'Trending' },
 ]
 
 const PLATFORMS: Platform[] = ['instagram', 'facebook', 'tiktok', 'youtube', 'web', 'other']
 
 export default function CommunityPanel({ initialTab }: { initialTab: CommunityVariant }) {
   const [tab, setTab] = useState<CommunityVariant>(initialTab)
-  const [query, setQuery] = useState('')
-  const [adding, setAdding] = useState(false)
-  const influencers = useAppStore((s) => s.influencers)
-  const toggleFollow = useAppStore((s) => s.toggleFollow)
-  const toggleWatch = useAppStore((s) => s.toggleWatch)
-  const deleteInfluencer = useAppStore((s) => s.deleteInfluencer)
   const setActivePanel = useAppStore((s) => s.setActivePanel)
 
   const close = () => setActivePanel(null)
-  const following = influencers.filter((i) => i.following)
-  const watching = influencers.filter((i) => i.flags.includes('watch'))
-  const followedHandles = new Set(following.map((i) => i.handle.toLowerCase()))
-  const fromFollowing = SEED_POSTS.filter((p) => followedHandles.has(p.ownerHandle.toLowerCase()))
-
-  const q = query.trim().toLowerCase()
-  const filtered = influencers.filter(
-    (i) => !q || i.handle.toLowerCase().includes(q) || i.name.toLowerCase().includes(q) || i.focus.toLowerCase().includes(q),
-  )
 
   return (
     <>
@@ -57,59 +42,9 @@ export default function CommunityPanel({ initialTab }: { initialTab: CommunityVa
         </div>
 
         <div className="com-panel-body">
-          {tab === 'directory' && (
-            <>
-              <div className="com-toolbar">
-                <input
-                  className="com-search"
-                  placeholder="Search handle, name, focus…"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-                <button className="btn btn-sm" onClick={() => setAdding(true)}>
-                  + add account
-                </button>
-              </div>
-              <div className="com-sub">
-                {filtered.length} accounts · {following.length} following · tap a row to follow/unfollow
-              </div>
-              <div className="com-rows">
-                {filtered.map((i) => {
-                  const isWatch = i.flags.includes('watch')
-                  return (
-                    <div key={i.id} className={`com-row ${isWatch ? 'com-row-watch' : ''}`}>
-                      <button className="com-row-main" onClick={() => toggleFollow(i.id)}>
-                        <span className="com-follow-dot" data-on={i.following ? '1' : undefined} />
-                        <span className="com-row-id">
-                          <span className="com-row-name">
-                            {i.name || i.handle} <span className="com-handle">@{i.handle}</span>
-                          </span>
-                          {i.focus && <span className="com-row-focus">{i.focus}</span>}
-                          {i.monetisation && <span className="com-row-money">{i.monetisation}</span>}
-                          {isWatch && i.watchReason && <span className="com-row-reason">⚠ {i.watchReason}</span>}
-                        </span>
-                        <span className="com-row-actions">
-                          <span className="com-platform">{i.platform}</span>
-                          <span className="com-follow-label">{i.following ? 'following' : 'follow'}</span>
-                        </span>
-                      </button>
-                      <button
-                        className={`icon-btn ${isWatch ? 'com-flag-on' : ''}`}
-                        title={isWatch ? 'Unflag' : 'Flag for review'}
-                        onClick={() => toggleWatch(i.id)}
-                      >
-                        🚩
-                      </button>
-                      <button className="icon-btn" title="Remove" onClick={() => deleteInfluencer(i.id)}>
-                        ✕
-                      </button>
-                    </div>
-                  )
-                })}
-              </div>
-            </>
-          )}
-
+          {tab === 'directory' && <VetCheckPanelBody />}
+          {tab === 'following' && <HandleList kind="following" />}
+          {tab === 'watchout' && <HandleList kind="watchout" />}
           {tab === 'trending' && (
             <>
               <div className="com-sub">Most viral items + your latest saved posts.</div>
@@ -128,51 +63,44 @@ export default function CommunityPanel({ initialTab }: { initialTab: CommunityVa
               <PostList posts={SEED_POSTS.slice(0, 12)} />
             </>
           )}
-
-          {tab === 'following' && (
-            <>
-              <div className="com-sub">
-                {following.length === 0
-                  ? 'No accounts followed yet — follow some in the Directory.'
-                  : `New posts from ${following.length} accounts you follow.`}
-              </div>
-              {fromFollowing.length === 0 ? (
-                <div className="com-empty-big">Nothing here yet. Follow accounts in the Directory tab.</div>
-              ) : (
-                <PostList posts={fromFollowing} />
-              )}
-            </>
-          )}
-
-          {tab === 'watchout' && (
-            <>
-              <div className="com-sub">
-                {watching.length} flagged — bad info, pseudoscience, or products whose intent isn't altruistic. Reasons are
-                kept factual (what they sell), not personal.
-              </div>
-              <div className="com-rows">
-                {watching.map((i) => (
-                  <div key={i.id} className="com-row com-row-watch">
-                    <div className="com-row-id">
-                      <span className="com-row-name">
-                        {i.name || i.handle} <span className="com-handle">@{i.handle}</span>
-                      </span>
-                      {i.watchReason && <span className="com-row-reason">⚠ {i.watchReason}</span>}
-                    </div>
-                    <button className="icon-btn com-flag-on" title="Unflag" onClick={() => toggleWatch(i.id)}>
-                      🚩
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-
-          {tab === 'vetcheck' && <VetCheckPanelBody />}
         </div>
-
-        {adding && <AddInfluencerModal onDone={() => setAdding(false)} />}
       </div>
+    </>
+  )
+}
+
+function HandleList({ kind }: { kind: 'following' | 'watchout' }) {
+  const handles = useAppStore((s) => (kind === 'following' ? s.vetFollowing : s.vetWatching))
+  const entries = handles.map((h) => ({
+    h,
+    e: VET_DIRECTORY.find((x) => x.handle.trim().replace(/^@/, '').toLowerCase() === h),
+  }))
+
+  return (
+    <>
+      <div className="com-sub">
+        {entries.length} {kind === 'following' ? 'followed' : 'flagged'}.
+      </div>
+      {entries.length === 0 ? (
+        <div className="com-empty-big">
+          {kind === 'following'
+            ? 'No accounts followed yet — tap ☆ in the Directory.'
+            : 'Nothing flagged yet — tap 🚩 in the Directory.'}
+        </div>
+      ) : (
+        <div className="vet-results">
+          {entries.map(({ h, e }) =>
+            e ? (
+              <VetRow key={h} e={e} />
+            ) : (
+              <div key={h} className="vet-row">
+                <span className="vet-name">@{h}</span>
+                <div className="com-hint">not in directory</div>
+              </div>
+            ),
+          )}
+        </div>
+      )}
     </>
   )
 }

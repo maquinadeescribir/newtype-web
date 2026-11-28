@@ -96,6 +96,11 @@ interface AppStore {
   toggleWatch: (id: string) => void
   deleteInfluencer: (id: string) => void
 
+  vetFollowing: string[]
+  vetWatching: string[]
+  toggleVetFollow: (handle: string) => void
+  toggleVetWatch: (handle: string) => void
+
   vetQueue: { handle: string; at: number }[]
   queueForVetting: (handle: string) => void
   removeVetQueue: (at: number) => void
@@ -411,6 +416,23 @@ export const useAppStore = create<AppStore>()(
         if (x) get().logEvent('community', `Removed @${x.handle}`)
       },
 
+      vetFollowing: [],
+      vetWatching: [],
+      toggleVetFollow: (handle) => {
+        const h = handle.trim().replace(/^@/, '').toLowerCase()
+        if (!h) return
+        const has = get().vetFollowing.includes(h)
+        set({ vetFollowing: has ? get().vetFollowing.filter((x) => x !== h) : [...get().vetFollowing, h] })
+        get().logEvent('community', `${has ? 'Unfollowed' : 'Followed'} @${h}`)
+      },
+      toggleVetWatch: (handle) => {
+        const h = handle.trim().replace(/^@/, '').toLowerCase()
+        if (!h) return
+        const has = get().vetWatching.includes(h)
+        set({ vetWatching: has ? get().vetWatching.filter((x) => x !== h) : [...get().vetWatching, h] })
+        get().logEvent('community', `${has ? 'Unwatched' : 'Watching'} @${h}`)
+      },
+
       vetQueue: [],
       queueForVetting: (handle) => {
         const h = handle.trim().replace(/^@/, '')
@@ -697,6 +719,8 @@ export const useAppStore = create<AppStore>()(
         goals: s.goals,
         influencers: s.influencers,
         vetQueue: s.vetQueue,
+        vetFollowing: s.vetFollowing,
+        vetWatching: s.vetWatching,
         log: s.log,
         hyperfixation: s.hyperfixation,
         hyperfixationItems: s.hyperfixationItems,
