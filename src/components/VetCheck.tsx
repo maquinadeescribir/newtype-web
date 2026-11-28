@@ -11,6 +11,8 @@ const FILTERS: { id: Bucket; label: string }[] = [
   { id: 'scam', label: '🚫 Scam' },
 ]
 
+const VET_QUEUE_URL = 'https://saw-proxy.neurospicyass.workers.dev/vetqueue'
+
 export default function VetCheck() {
   const vetQueue = useAppStore((s) => s.vetQueue)
   const setActivePanel = useAppStore((s) => s.setActivePanel)
@@ -26,11 +28,30 @@ export default function VetCheck() {
 export function VetCheckPanelBody() {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Bucket>('all')
+  const [uploadState, setUploadState] = useState<'idle' | 'uploading' | 'ok' | 'err'>('idle')
   const vetQueue = useAppStore((s) => s.vetQueue)
   const queueForVetting = useAppStore((s) => s.queueForVetting)
   const removeVetQueue = useAppStore((s) => s.removeVetQueue)
+  const clearVetQueue = useAppStore((s) => s.clearVetQueue)
 
   const q = query.trim().toLowerCase()
+
+  const uploadQueue = async () => {
+    if (vetQueue.length === 0 || uploadState === 'uploading') return
+    setUploadState('uploading')
+    try {
+      const res = await fetch(VET_QUEUE_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ handles: vetQueue.map((v) => v.handle) }),
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      clearVetQueue()
+      setUploadState('ok')
+    } catch {
+      setUploadState('err')
+    }
+  }
 
   const results = useMemo(() => {
     let list = VET_DIRECTORY
@@ -104,6 +125,19 @@ export function VetCheckPanelBody() {
               </button>
             </div>
           ))}
+          <button className="btn btn-sm" onClick={uploadQueue} disabled={uploadState === 'uploading'}>
+            {uploadState === 'uploading' ? 'Uploading…' : '⬆ Upload queue'}
+          </button>
+        </div>
+      )}
+
+      {uploadState !== 'idle' && (
+        <div className="com-hint">
+          {uploadState === 'uploading'
+            ? 'Uploading…'
+            : uploadState === 'ok'
+              ? '✓ Uploaded for vetting.'
+              : '⚠️ Upload failed — check connection and retry.'}
         </div>
       )}
     </>
