@@ -124,6 +124,7 @@ function lineShort(line: string): string {
 
 const DAY_PART_TITLE: Record<DayPart, string> = {
   morning: 'Morning',
+  ready: 'Ready to go',
   commuteTo: 'In transit → LA',
   work: 'Work',
   commuteFrom: 'In transit → home',
@@ -176,10 +177,10 @@ export default function MorningTile() {
   }, [])
 
   // Only poll the feeds the active day part actually shows.
-  const wantWeather = dayPart === 'morning'
-  const wantTraffic = dayPart === 'morning' || dayPart === 'commuteFrom'
-  const wantAlerts = dayPart === 'morning' || dayPart === 'commuteTo'
-  const wantBoard = dayPart === 'morning' || dayPart === 'commuteTo' || dayPart === 'commuteFrom'
+  const wantWeather = dayPart === 'morning' || dayPart === 'ready'
+  const wantTraffic = dayPart === 'morning' || dayPart === 'ready' || dayPart === 'commuteFrom'
+  const wantAlerts = dayPart === 'morning' || dayPart === 'ready' || dayPart === 'commuteTo'
+  const wantBoard = dayPart === 'morning' || dayPart === 'ready' || dayPart === 'commuteTo' || dayPart === 'commuteFrom'
 
   // FR-RT-CC-01: live weather — poll 15 min (slow-moving data)
   const weather = usePolling<{ tempC: number; cond: string }>(
@@ -635,20 +636,20 @@ export default function MorningTile() {
         </div>
       </div>
     )
+  } else if (dayPart === 'ready') {
+    content = (
+      <>
+        {boardSection}
+        {alertsSection}
+        {checklistSection}
+        <button className="btn btn-primary btn-sm morning-leave" onClick={() => setDayPart('commuteTo')}>
+          Leaving house
+        </button>
+      </>
+    )
   } else {
     content = (
       <>
-        <div className="morning-count">
-          <span className="morning-count-label">Leave in</span>
-          <b className={cd.overdue ? 'morning-overdue' : ''}>{cd.overdue ? `${cd.text} over` : cd.text}</b>
-          <input
-            type="time"
-            className="morning-time-input"
-            value={leaveTime}
-            onChange={(e) => setLeaveTime(e.target.value)}
-            aria-label="Leave time"
-          />
-        </div>
         <div className="morning-status">
           <div className="morning-line">
             <span className="morning-dot" /> Weather — {weather ? <b>{units === 'imperial' ? `${Math.round(weather.tempC * 9 / 5 + 32)}°F` : `${Math.round(weather.tempC)}°C`} {weather.cond}</b> : <i>—</i>}
@@ -657,42 +658,59 @@ export default function MorningTile() {
         </div>
         {boardSection}
         {alertsSection}
-        <button className="btn btn-primary btn-sm morning-leave" onClick={() => setDayPart('commuteTo')}>
-          Leaving house
+        <button className="btn btn-primary btn-sm morning-leave" onClick={() => setDayPart('ready')}>
+          Getting ready
         </button>
-        {checklistSection}
       </>
     )
   }
+
+  const showLeaveTimer = dayPart === 'morning' || dayPart === 'ready'
+  const timersTop = (
+    <div className="morning-minitimers morning-timers-top">
+      {showLeaveTimer && (
+        <div className="timer-bar leave-timer" title="Daily leave countdown — tap the clock to change the time">
+          <span className="timer-label">Leave</span>
+          <span className={`timer-value${cd.overdue ? ' morning-overdue' : ''}`}>
+            {cd.overdue ? `${cd.text} over` : cd.text}
+          </span>
+          <input
+            type="time"
+            className="leave-time-input"
+            value={leaveTime}
+            onChange={(e) => setLeaveTime(e.target.value)}
+            aria-label="Leave time"
+          />
+        </div>
+      )}
+      {activeTimers.map((t) => {
+        const progress = t.type === 'countdown' && t.durationMs > 0 ? Math.max(0, Math.min(1, t.remainingMs / t.durationMs)) : 1
+        return (
+          <button
+            key={t.id}
+            className={`mini-timer${t.status === 'paused' ? ' paused' : ''}`}
+            style={{ borderLeftColor: t.color }}
+            onClick={() => (t.status === 'running' ? pauseTimer(t.id) : resumeTimer(t.id))}
+            title={t.status === 'running' ? 'Tap to pause' : 'Tap to resume'}
+          >
+            <span className="mini-timer-fill" style={{ width: `${progress * 100}%`, background: t.color }} />
+            <span className="mini-timer-label">{t.label}</span>
+            <b className="mini-timer-value">
+              {t.type === 'stopwatch' ? fmtMs(t.elapsedMs) : fmtMs(t.remainingMs)}
+            </b>
+            {t.status === 'paused' && <span className="mini-timer-state">⏸</span>}
+          </button>
+        )
+      })}
+    </div>
+  )
 
   return (
     <div className="tile-body morning-body" data-daypart={dayPart}>
       <DayPartSwitcher />
       <div className="morning-mode">{DAY_PART_TITLE[dayPart]}</div>
+      {timersTop}
       {content}
-      {activeTimers.length > 0 && (
-        <div className="morning-minitimers">
-          {activeTimers.map((t) => {
-            const progress = t.type === 'countdown' && t.durationMs > 0 ? Math.max(0, Math.min(1, t.remainingMs / t.durationMs)) : 1
-            return (
-              <button
-                key={t.id}
-                className={`mini-timer${t.status === 'paused' ? ' paused' : ''}`}
-                style={{ borderLeftColor: t.color }}
-                onClick={() => (t.status === 'running' ? pauseTimer(t.id) : resumeTimer(t.id))}
-                title={t.status === 'running' ? 'Tap to pause' : 'Tap to resume'}
-              >
-                <span className="mini-timer-fill" style={{ width: `${progress * 100}%`, background: t.color }} />
-                <span className="mini-timer-label">{t.label}</span>
-                <b className="mini-timer-value">
-                  {t.type === 'stopwatch' ? fmtMs(t.elapsedMs) : fmtMs(t.remainingMs)}
-                </b>
-                {t.status === 'paused' && <span className="mini-timer-state">⏸</span>}
-              </button>
-            )
-          })}
-        </div>
-      )}
     </div>
   )
 }

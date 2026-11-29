@@ -1,9 +1,9 @@
 import type { ReactElement, SVGProps } from 'react'
 
-export type BodyDoubleSceneKey = 'morning' | 'commuteTo' | 'work' | 'commuteFrom' | 'evening' | 'off'
+export type BodyDoubleSceneKey = 'morning' | 'ready' | 'commuteTo' | 'work' | 'commuteFrom' | 'evening' | 'off'
 export type BodyDoubleSceneComponent = (props: SVGProps<SVGSVGElement>) => ReactElement
 
-const sceneKeys = ['morning', 'commuteTo', 'work', 'commuteFrom', 'evening', 'off'] as const
+const sceneKeys = ['morning', 'ready', 'commuteTo', 'work', 'commuteFrom', 'evening', 'off'] as const
 export const BODY_DOUBLE_SCENE_KEYS: readonly BodyDoubleSceneKey[] = sceneKeys
 
 const skin = '#efc29f'
@@ -450,8 +450,53 @@ export function OffScene(props: SVGProps<SVGSVGElement>) {
   )
 }
 
+export function ReadyScene(props: SVGProps<SVGSVGElement>) {
+  return (
+    <SvgShell scene="ready" {...props}>
+      <defs>
+        <linearGradient id="bd-ready-sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#c4dde3" />
+          <stop offset="0.55" stopColor="#e6ecdf" />
+          <stop offset="1" stopColor="#d8c9a6" />
+        </linearGradient>
+        <radialGradient id="bd-ready-light" cx="26%" cy="18%" r="62%">
+          <stop offset="0" stopColor="#fff6d4" stopOpacity="0.85" />
+          <stop offset="1" stopColor="#fff6d4" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id="bd-ready-floor" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#a8876c" />
+          <stop offset="1" stopColor="#7a5f4e" />
+        </linearGradient>
+      </defs>
+      <rect width="800" height="600" fill="url(#bd-ready-sky)" />
+      <rect width="800" height="600" fill="url(#bd-ready-light)" />
+      <g id="bd-ready-ambient" data-hook="bd-ambient">
+        <rect x="0" y="430" width="800" height="170" fill="url(#bd-ready-floor)" />
+        <path d="M0 430q190-40 400-14t400-22v206H0z" fill="#6f5a4c" opacity="0.3" />
+        <rect x="566" y="122" width="176" height="308" rx="14" fill="#7d6a55" />
+        <rect x="580" y="136" width="148" height="280" rx="8" fill="#93775f" />
+        <rect x="580" y="136" width="148" height="280" rx="8" fill="none" stroke="#5e5244" strokeWidth="8" />
+        <circle cx="704" cy="286" r="9" fill="#e9c46a" />
+        <path d="M620 252h62M620 292h62M620 332h62" stroke="#5e5244" strokeWidth="6" strokeLinecap="round" opacity="0.5" />
+        <circle cx="150" cy="150" r="36" fill="#f7f0df" />
+        <circle cx="150" cy="150" r="36" fill="none" stroke="#6b5a48" strokeWidth="9" />
+        <path d="M150 150v-20M150 150l14 9" stroke="#5e4a3c" strokeWidth="5" strokeLinecap="round" />
+        <rect x="478" y="330" width="76" height="54" rx="12" fill="#5a7d72" />
+        <path d="M502 330q14-24 28 0" stroke="#3f6258" strokeWidth="7" fill="none" />
+        <rect x="240" y="400" width="150" height="24" rx="12" fill="#8a6d55" />
+        <rect x="258" y="424" width="18" height="40" rx="8" fill="#7c6250" />
+        <rect x="354" y="424" width="18" height="40" rx="8" fill="#7c6250" />
+        <SoftNoise opacity={0.14} variant={2} filterId="bd-ready-soft-particles" />
+      </g>
+      <Companion scene="ready" x={315} y={290} scale={0.85} pose="bench" mood="bright" gazeX={4} tilt={3} light="#d9ecdd" lightSide={1} skinTone="#f2c49d" shirtWarm="#7fb5a3" shadow="#6a5144" />
+      <path d="M120 528q150 24 320 0" stroke="#eaf2e8" strokeWidth="18" strokeLinecap="round" opacity="0.16" fill="none" />
+    </SvgShell>
+  )
+}
+
 export const bodyDoubleScenes = {
   morning: MorningScene,
+  ready: ReadyScene,
   commuteTo: CommuteToScene,
   work: WorkScene,
   commuteFrom: CommuteFromScene,

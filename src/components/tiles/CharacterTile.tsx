@@ -9,7 +9,8 @@ import '../character/character.css'
 
 // FR-DP-02: per-day-part body-double scene (v1: emoji + label + accent, layered over the art).
 const DAY_PART_SCENE: Record<DayPart, { emoji: string; label: string; accent: string }> = {
-  morning: { emoji: '☕', label: 'getting ready', accent: '#ffb347' },
+  morning: { emoji: '☕', label: 'waking up', accent: '#ffb347' },
+  ready: { emoji: '🎒', label: 'ready to go', accent: '#66bb6a' },
   commuteTo: { emoji: '🚆', label: 'on the train', accent: '#4fc3f7' },
   work: { emoji: '💼', label: 'focus', accent: '#81c784' },
   commuteFrom: { emoji: '🚆', label: 'heading home', accent: '#ba68c8' },

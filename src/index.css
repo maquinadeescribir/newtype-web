@@ -559,6 +559,38 @@ select {
   line-height: 1;
 }
 
+/* At-a-Glance: timers pinned to the top (daily leave countdown + active timers) */
+.morning-timers-top {
+  margin-top: 0;
+  padding-top: 0;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-top: none;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+/* daily leave countdown — a timer bar, not tappable (its clock input is) */
+.leave-timer {
+  cursor: default;
+  border-left-color: #66bb6a;
+}
+.leave-timer .timer-label {
+  font-weight: 700;
+}
+.leave-timer .timer-value {
+  font-size: 14px;
+  font-weight: 700;
+}
+.leave-time-input {
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  color: var(--text);
+  padding: 2px 6px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
 .timer-new {
   flex: 0 0 34px;
   border: 1px dashed var(--border-strong);
