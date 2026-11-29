@@ -9,6 +9,7 @@ export default function TileConfigPanel({ open, onClose }: { open: boolean; onCl
   const addTile = useAppStore((s) => s.addTile)
   const removeTile = useAppStore((s) => s.removeTile)
   const resizeTile = useAppStore((s) => s.resizeTile)
+  const moveTile = useAppStore((s) => s.moveTile)
   const resetLayout = useAppStore((s) => s.resetLayout)
   const scrollEnabled = useAppStore((s) => s.scrollEnabled)
   const setScrollEnabled = useAppStore((s) => s.setScrollEnabled)
@@ -32,7 +33,7 @@ export default function TileConfigPanel({ open, onClose }: { open: boolean; onCl
 
   if (!open) return null
 
-  const visible = tiles.filter((t) => t.visible)
+  const visible = tiles.filter((t) => t.visible).sort((a, b) => a.position.row - b.position.row || a.position.col - b.position.col)
   const hidden = tiles.filter((t) => !t.visible)
 
   function cycleSize(type: string) {
@@ -57,6 +58,16 @@ export default function TileConfigPanel({ open, onClose }: { open: boolean; onCl
                 {TILE_META[t.type].icon} {TILE_META[t.type].label}
               </span>
               <div className="tile-actions">
+                {t.type !== 'character' && (
+                  <>
+                    <button className="icon-btn" title="Move up" onClick={() => moveTile(t.type, 'up')}>
+                      ↑
+                    </button>
+                    <button className="icon-btn" title="Move down" onClick={() => moveTile(t.type, 'down')}>
+                      ↓
+                    </button>
+                  </>
+                )}
                 <button className="size-badge" onClick={() => cycleSize(t.type)} title="Cycle size">
                   {t.size}
                 </button>

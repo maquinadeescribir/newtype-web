@@ -69,6 +69,7 @@ interface AppStore {
   addTile: (type: TileConfig['type']) => void
   removeTile: (type: TileConfig['type']) => void
   resizeTile: (type: TileConfig['type'], size: TileConfig['size']) => void
+  moveTile: (type: TileConfig['type'], dir: 'up' | 'down') => void
   resetLayout: () => void
 
   timers: Timer[]
@@ -254,6 +255,22 @@ export const useAppStore = create<AppStore>()(
         get().logEvent('app', `Tile hidden: ${TILE_META[type].label}`)
       },
       resizeTile: (type, size) => set({ tiles: get().tiles.map((t) => (t.type === type ? { ...t, size } : t)) }),
+      moveTile: (type, dir) => {
+        const tiles = get().tiles
+        const movable = tiles.filter((t) => t.visible && t.type !== 'character')
+        const order = [...movable].sort((a, b) => a.position.row - b.position.row || a.position.col - b.position.col)
+        const idx = order.findIndex((t) => t.type === type)
+        if (idx < 0) return
+        const target = dir === 'up' ? idx - 1 : idx + 1
+        if (target < 0 || target >= order.length) return
+        const a = order[idx]
+        const b = order[target]
+        set({
+          tiles: tiles.map((t) =>
+            t.type === a.type ? { ...t, position: b.position } : t.type === b.type ? { ...t, position: a.position } : t,
+          ),
+        })
+      },
       resetLayout: () => {
         set({ tiles: defaultLayout })
         get().logEvent('app', 'Layout reset to default')
