@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useAppStore } from '../../store/useAppStore'
 import { buildResponse } from '../../services/dialogue'
+import { useSelfContext } from '../../hooks/useSelfContext'
 import type { DayPart } from '../../types'
 import { bodyDoubleScenes } from '../character/art/openai-scenes'
 import { useReaction } from '../character/useReaction'
@@ -30,6 +31,7 @@ export default function CharacterTile() {
   const goals = useAppStore((s) => s.goals)
   const scrollTimeMs = useAppStore((s) => s.scrollTimeMs)
   const lastActivity = useAppStore((s) => s.lastActivity)
+  const self = useSelfContext()
   const createTimer = useAppStore((s) => s.createTimer)
 
   const { reaction, seq } = useReaction()
@@ -72,7 +74,7 @@ export default function CharacterTile() {
       return
     }
 
-    const result = buildResponse(text, { timers, medications, goals, scrollTimeMs, lastActivity })
+    const result = buildResponse(text, { timers, medications, goals, scrollTimeMs, lastActivity, self })
     setInput('')
     setListening(false)
     setCharacterState('thinking')

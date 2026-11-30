@@ -1,5 +1,6 @@
 import type { Timer, Medication, Goal } from '../types'
 import { formatMs, formatScrollTime, formatRelative } from '../lib/util'
+import { renderMonologue, type SelfContext } from './self'
 
 export interface DialogueContext {
   timers: Timer[]
@@ -7,6 +8,8 @@ export interface DialogueContext {
   goals: Goal[]
   scrollTimeMs: number
   lastActivity: string
+  /** Optional Self context; when provided the result also carries a first-person monologue. */
+  self?: SelfContext
 }
 
 export interface DialogueResult {
@@ -14,9 +17,16 @@ export interface DialogueResult {
   action?: 'timer'
   durationMin?: number
   label?: string
+  /** Present only when ctx.self was supplied. */
+  monologue?: string
 }
 
 export function buildResponse(input: string, ctx: DialogueContext): DialogueResult {
+  const result = respond(input, ctx)
+  return ctx.self ? { ...result, monologue: renderMonologue(ctx.self) } : result
+}
+
+function respond(input: string, ctx: DialogueContext): DialogueResult {
   const lower = input.toLowerCase().trim()
 
   // timer creation: "start a 25 minute timer called report draft"
