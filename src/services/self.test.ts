@@ -249,6 +249,52 @@ describe('renderMonologue', () => {
     const log: LogEntry[] = Array.from({ length: LOG_CAP }, (_, i) => ({ id: 'l' + i, at: NOW - i, kind: 'app', text: long }))
     expect(renderMonologue(buildSelfContext({ ...full, log, lastActivity: long }, NOW)).length).toBeLessThanOrEqual(2000)
   })
+  it('NF-7 worst case: 5 goals + 5 timers + 5 upcoming + 10 log, 80-char strings', () => {
+    const s80 = (c: string) => c.repeat(80)
+    const goals = Array.from({ length: 5 }, (_, i) => goal(s80('g') + i, 1, 'active', i))
+    const timers = Array.from({ length: 5 }, (_, i) => ({ ...timer(s80('t'), 'running'), id: 't' + i }))
+    const medications: Medication[] = Array.from({ length: 5 }, (_, i) => ({
+      id: 'm' + i, name: s80('m'), scheduleTime: '08:0' + i, lastTakenAt: null, lateThresholdMin: 30,
+    }))
+    const log: LogEntry[] = Array.from({ length: 10 }, (_, i) => ({ id: 'w' + i, at: NOW - i, kind: 'app', text: s80('l') }))
+    const c = buildSelfContext({ ...base, goals, timers, medications, log, lastActivity: s80('a'), userName: s80('u'), location: s80('p') }, NOW)
+    const m = renderMonologue(c)
+    expect(m.length).toBeLessThanOrEqual(2000)
+    expect(renderMonologue(c)).toBe(m)
+    const lines = m.split('\n')
+    expect(lines).toHaveLength(5)
+    expect(lines[0]).toMatch(/^I am Saw/)
+    expect(lines[1]).toMatch(/^I am in/)
+    expect(lines[2]).toMatch(/^I am /)
+    expect(lines[3]).toMatch(/^I was/)
+    expect(lines[4]).toMatch(/^I am going to/)
+  })
+  it('never leaks undefined/null/NaN/[object Object] from corrupt records', () => {
+    const log = [
+      { id: 'c1', at: NOW } as unknown as LogEntry,
+      { id: 'c2', at: undefined, kind: undefined, text: null } as unknown as LogEntry,
+      { id: 'c3', at: NaN, kind: 'app', text: 'ok' } as unknown as LogEntry,
+    ]
+    const medications = [
+      { id: 'm1', lastTakenAt: null, lateThresholdMin: 30 } as unknown as Medication,
+      { id: 'm2', name: undefined, scheduleTime: undefined, lastTakenAt: null, lateThresholdMin: 30 } as unknown as Medication,
+      { id: 'm3', name: null, scheduleTime: '08:00', lastTakenAt: null, lateThresholdMin: 30 } as unknown as Medication,
+    ]
+    const goals = [goal('null', 1, 'active'), goal('undefined', 2, 'active', 2), goal('NaN', 3, 'active', 3)]
+    const m = renderMonologue(buildSelfContext({ ...base, log, medications, goals }, NOW))
+    for (const bad of ['undefined', 'null', 'NaN', '[object Object]']) expect(m).not.toContain(bad)
+    expect(m.split('\n')).toHaveLength(5)
+  })
+  it('non-finite `at` sorts last, input not mutated', () => {
+    const log = [
+      { id: 'a', at: NaN, kind: 'app', text: 'bad' },
+      { id: 'b', at: NOW - 5, kind: 'app', text: 'older' },
+      { id: 'c', at: NOW, kind: 'app', text: 'newer' },
+    ] as LogEntry[]
+    const copy = [...log]
+    expect(buildSelfContext({ ...base, log }, NOW).was.entries.map((e) => e.text)).toEqual(['newer', 'older', 'bad'])
+    expect(log).toEqual(copy)
+  })
   it('T55 newlines/markdown collapsed', () => {
     const log: LogEntry[] = [{ id: 'n', at: NOW, kind: 'app', text: 'a\n**b**' }]
     const m = renderMonologue(buildSelfContext({ ...base, log }, NOW))

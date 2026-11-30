@@ -76,10 +76,14 @@ function nonEmpty(s: string | null | undefined): string | null {
  * descending (stable, so ties keep input order) so output is always newest-first.
  * The input array is never mutated.
  */
+function atKey(e: { at?: unknown }): number {
+  return typeof e?.at === 'number' && Number.isFinite(e.at) ? e.at : -Infinity
+}
+
 function recentEntries(log: LogEntry[] | undefined): SelfLogEntry[] {
   const src = Array.isArray(log) ? log : []
   return [...src]
-    .sort((a, b) => b.at - a.at)
+    .sort((a, b) => atKey(b) - atKey(a))
     .slice(0, SELF_LOG_WINDOW)
     .map((e) => ({ at: e.at, kind: e.kind, text: e.text }))
 }
@@ -97,7 +101,8 @@ function upcomingItems(input: SelfInput, now: number): string[] {
   const dayStart = startOfDay(now)
   const meds = Array.isArray(input.medications) ? input.medications : []
   for (const m of meds) {
-    if (!m.scheduleTime) continue
+    if (!m.scheduleTime || typeof m.scheduleTime !== 'string') continue
+    if (typeof m.name !== 'string' || m.name.trim() === '') continue
     if (m.lastTakenAt != null && m.lastTakenAt >= dayStart) continue
     out.push(`${m.name} on my routine at ${m.scheduleTime}`)
   }
@@ -136,14 +141,15 @@ export function buildSelfContext(input: SelfInput, now: number = Date.now()): Se
 
 // ---- monologue -------------------------------------------------------------
 
-/** Single-line, plain text: collapse whitespace, drop markdown/JSON/HTML punctuation, cap length. */
-function clean(text: unknown): string {
+/** Single-line, plain text: collapse whitespace, drop markdown/JSON/HTML punctuation, scrub junk tokens, cap length. */
+function cleanText(text: unknown, max: number = MAX_TEXT): string {
   const s = typeof text === 'string' ? text : ''
   const flat = s
     .replace(/[*`#<>{}[\]]/g, '')
+    .replace(/\b(?:undefined|null|NaN)\b|object Object/g, '')
     .replace(/\s+/g, ' ')
     .trim()
-  return flat.length > MAX_TEXT ? flat.slice(0, MAX_TEXT - 1).trimEnd() + '…' : flat
+  return flat.length > max ? flat.slice(0, max - 1).trimEnd() + '…' : flat
 }
 
 function ago(now: number, at: number | null): string {
@@ -166,7 +172,21 @@ const STATE_PHRASE: Record<CharacterState, string> = {
   alert: 'on alert',
 }
 
+const MAX_MONOLOGUE = 2000
+
+/** Deterministic size bound (NF-7): shrink per-field cap, then log window, until it fits. */
 export function renderMonologue(ctx: SelfContext): string {
+  for (const logN of [SELF_LOG_WINDOW, 5, 3, 1, 0]) {
+    for (let max = MAX_TEXT; max >= 10; max -= 10) {
+      const out = renderOnce(ctx, max, logN)
+      if (out.length <= MAX_MONOLOGUE) return out
+    }
+  }
+  return renderOnce(ctx, 10, 0).slice(0, MAX_MONOLOGUE)
+}
+
+function renderOnce(ctx: SelfContext, max: number, logN: number): string {
+  const clean = (t: unknown) => cleanText(t, max)
   const user = clean(ctx.who.user) || GENERIC_USER
   const who = `I am ${ctx.who.persona}, your body double, and I am here with ${user}.`
 
@@ -189,9 +209,9 @@ export function renderMonologue(ctx: SelfContext): string {
     const t = ago(ctx.generatedAt, ctx.was.lastActivityAt)
     parts.push(`I was last on ${lastAct}${t ? ` (${t})` : ''}`)
   }
-  const entries = ctx.was.entries.slice(0, SELF_LOG_WINDOW)
+  const entries = (Array.isArray(ctx.was.entries) ? ctx.was.entries : []).slice(0, logN)
   if (entries.length) {
-    parts.push(`my recent log says ${entries.map((e) => `${e.kind}: ${clean(e.text) || 'no details'}`).join('; ')}`)
+    parts.push(`my recent log says ${entries.map((e) => `${clean(e.kind) || 'event'}: ${clean(e.text) || 'no details'}`).join('; ')}`)
   }
   const was = parts.length ? `I was doing this: ${parts.join('; ')}.` : 'I was doing nothing recorded yet.'
 
