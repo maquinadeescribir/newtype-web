@@ -23,6 +23,7 @@ import type {
 } from '../types'
 import { TILE_META, LEGACY_ROUTINE_TO_DAYPART } from '../types'
 import { TIMER_COLORS } from '../constants/theme'
+import { LOG_CAP } from '../constants/log'
 import { defaultLayout } from '../constants/defaultLayout'
 import { SEED_INFLUENCERS } from '../data/community'
 import { SEED_RESOURCES } from '../data/resources'
@@ -52,7 +53,7 @@ const DEFAULT_CHECKLIST: ChecklistItem[] = [
   'badge', 'phone', 'keys', 'wallet', 'coffee', 'lunch', 'computer', 'headphones', 'glasses', 'sunnies', 'mask',
 ].map((label) => ({ id: label, label, done: false }))
 
-const LOG_CAP = 300
+// LOG_CAP (300) lives in ../constants/log, shared with the self-context service
 
 const initialTopicItems: Record<string, HyperItem[]> = Object.fromEntries(
   HYPERFIXATION_TOPICS.map((t) => [t.id, t.seed]),
