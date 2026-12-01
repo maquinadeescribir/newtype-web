@@ -17,7 +17,6 @@ export async function registerKey(key: string, fetchImpl: typeof fetch = fetch):
     const data = (await res.json()) as { token?: unknown }
     if (typeof data.token !== 'string' || !data.token) return { ok: false, error: 'Unexpected response.' }
     useAiSettings.getState().setToken(data.token)
-    useAiSettings.getState().setOptIn(true)
     return { ok: true }
   } catch {
     return { ok: false, error: 'Could not reach the proxy.' }

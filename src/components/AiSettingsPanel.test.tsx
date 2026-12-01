@@ -39,6 +39,8 @@ describe('AiSettingsPanel', () => {
     await waitFor(() => expect(useAiSettings.getState().token).toBe('opaque-abc'))
     expect(f).toHaveBeenCalledTimes(1)
     expect(screen.queryByLabelText(/api key/i)).toBeNull()
+    const box = screen.getByRole('checkbox', { name: /use ai chat/i }) as HTMLInputElement
+    expect(box.checked).toBe(false) // consent is default-off; saving a key must not flip it on
     expect(JSON.stringify(localStorage)).not.toContain('sk-pasted-key-123')
   })
 

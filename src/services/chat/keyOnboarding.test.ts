@@ -29,6 +29,7 @@ describe('T-PR-03b / T-PR-06 key registration', () => {
     expect(f.mock.calls[0][0]).toBe(KEY_URL)
     expect((f.mock.calls[0][1] as RequestInit).method).toBe('POST')
     expect(useAiSettings.getState().token).toBe('opaque-abc')
+    expect(useAiSettings.getState().optIn).toBe(false) // saving a key must NOT switch AI chat on
 
     const all = dump()
     expect(all).toContain('opaque-abc')
