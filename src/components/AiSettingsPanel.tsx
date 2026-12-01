@@ -68,7 +68,10 @@ export default function AiSettingsPanel() {
               <button className="btn btn-sm" disabled={busy || !key.trim()} onClick={save}>
                 Save key
               </button>
-              <div className="com-sub">Saving a key turns AI chat on. You can switch it off here at any time.</div>
+              <div className="com-sub">
+                Saving a key stores it on the proxy server. It won&apos;t switch AI chat on — tick &ldquo;Use AI chat&rdquo; after saving to
+                enable AI replies.
+              </div>
               {error && <div role="alert">{error}</div>}
             </div>
           ) : (
