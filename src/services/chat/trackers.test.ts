@@ -13,6 +13,7 @@ beforeEach(() =>
 
 describe('water / coffee', () => {
   it('log water increments today and logs same event as the tile action', () => {
+    // T-IR-05, T-IR-05b
     run('drink water')
     expect(S().waterLog[todayKey()]).toBe(1)
     const viaChat = S().log[0]
@@ -21,12 +22,14 @@ describe('water / coffee', () => {
     expect(S().log[0]).toMatchObject({ kind: viaChat.kind, text: viaChat.text })
   })
   it('counts and caps', () => {
+    // T-IR-05
     run('had 3 glasses of water')
     expect(S().waterLog[todayKey()]).toBe(3)
     expect(run('had 50 glasses of water').kind).toBe('rejected')
     expect(S().waterLog[todayKey()]).toBe(3)
   })
   it('remove / status / undo', () => {
+    // T-IR-05, T-IR-15
     const s = createSession()
     handle('log a coffee', s)
     handle('add coffee', s)
@@ -38,6 +41,7 @@ describe('water / coffee', () => {
     expect(S().coffeeLog[todayKey()]).toBe(2)
   })
   it('water and coffee in one message', () => {
+    // T-IR-14
     const o = run('log water and a coffee')
     expect(o.kind).toBe('executed')
     expect(S().waterLog[todayKey()]).toBe(1)
@@ -59,6 +63,7 @@ describe('water / coffee', () => {
     expect((o as { intentId?: string }).intentId).toBe('water.add+water.add+coffee.add')
   })
   it('"log it" is ambiguous and asks', () => {
+    // T-IR-07
     // no explicit ambiguity for bare "log it": it must not mutate anything
     const o = run('log it')
     expect(o.kind).not.toBe('executed')
@@ -68,19 +73,23 @@ describe('water / coffee', () => {
 
 describe('food / weight', () => {
   it('food with meal', () => {
+    // T-IR-05
     run('ate pasta for lunch')
     expect(S().foodEntries[0]).toMatchObject({ text: 'pasta', meal: 'lunch' })
   })
   it('food keeps "and" in one entry', () => {
+    // T-IR-14
     run('ate mac and cheese for dinner')
     expect(S().foodEntries).toHaveLength(1)
     expect(S().foodEntries[0].text).toBe('mac and cheese')
   })
   it('log food form', () => {
+    // T-IR-05
     run('log food: eggs')
     expect(S().foodEntries[0].text).toBe('eggs')
   })
   it('weight with units + default unit + range', () => {
+    // T-IR-05, T-IR-10c
     run('I weigh 182 lb')
     expect(S().weightEntries[0]).toMatchObject({ value: 182, unit: 'lb' })
     run('weighed 80 kg')
@@ -96,11 +105,13 @@ describe('food / weight', () => {
 describe('routine (stealth) + goals', () => {
   beforeEach(() => S().addMedication({ name: 'Vitamin D', lastTakenAt: null, scheduleTime: '08:00', lateThresholdMin: 60 } as never))
   it('logs a routine item by fuzzy name', () => {
+    // T-IR-11a
     const o = run('took my vitamin')
     expect(o.reply).toBe('Logged Vitamin D.')
     expect(S().medications[0].lastTakenAt).not.toBeNull()
   })
   it('unknown routine item is rejected with the list; nothing logged', () => {
+    // T-IR-11c
     const o = run('took my zzz')
     expect(o.kind).toBe('rejected')
     expect(o.reply).toContain('Vitamin D')
@@ -108,9 +119,11 @@ describe('routine (stealth) + goals', () => {
     expect(S().medications[0].lastTakenAt).toBeNull()
   })
   it('status never says med', () => {
+    // T-IR-12
     expect(run('show my routine').reply).toMatch(/^Vitamin D: not yet/)
   })
   it('goal add / complete / delete(confirm) / list', () => {
+    // T-IR-05, T-IR-08a
     const s = createSession()
     handle('add goal: finish the report', s)
     expect(S().goals[0]).toMatchObject({ title: 'finish the report', status: 'active' })
@@ -123,6 +136,7 @@ describe('routine (stealth) + goals', () => {
     expect(S().goals).toHaveLength(0)
   })
   it('every example routes to its own intent', () => {
+    // T-IR-04b
     for (const it of trackerIntents)
       for (const ex of it.examples) {
         const p = parseIntent(ex)

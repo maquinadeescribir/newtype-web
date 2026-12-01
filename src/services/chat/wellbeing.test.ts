@@ -10,10 +10,12 @@ beforeEach(() =>
 
 describe('wellbeing catalog', () => {
   it('body scan with side given', () => {
+    // T-IR-05
     handle('my left arm is sore', createSession())
     expect(S().bodyEntries[0]).toMatchObject({ part: 'l-arm', feeling: 'Sore' })
   })
   it('body scan asks side then logs', () => {
+    // T-IR-05, T-IR-07
     const s = createSession()
     expect(handle('my arm hurts', s).kind).toBe('clarify')
     expect(S().bodyEntries).toHaveLength(0)
@@ -21,10 +23,12 @@ describe('wellbeing catalog', () => {
     expect(S().bodyEntries[0]).toMatchObject({ part: 'r-arm' })
   })
   it('headache', () => {
+    // T-IR-05
     handle('I have a headache', createSession())
     expect(S().bodyEntries[0].part).toBe('head')
   })
   it('env set / range / save', () => {
+    // T-IR-05, T-IR-10
     handle('set noise to 4', createSession())
     expect(S().envLevels.sound).toBe(4)
     expect(handle('set sound to 9', createSession()).kind).toBe('rejected')
@@ -32,6 +36,7 @@ describe('wellbeing catalog', () => {
     expect(handle('save environment reading', createSession()).kind).toBe('executed')
   })
   it('ayudame opens panel', () => {
+    // T-IR-ayu
     handle("I'm overloaded", createSession())
     expect(S().activePanel).toBe('ayudame')
   })
@@ -46,6 +51,7 @@ describe('wellbeing catalog', () => {
     expect(o.reply).toContain('Permission to stop')
   })
   it('good thing / deed / toggle', () => {
+    // T-IR-05
     const s = createSession()
     handle('good thing: shipped the build', s)
     expect(S().goodThings[0].text).toBe('shipped the build')
@@ -55,6 +61,7 @@ describe('wellbeing catalog', () => {
     expect(S().goodDeeds[0].done).toBe(true)
   })
   it('stim / fidget / hyperfixation', () => {
+    // T-IR-05, T-IR-08a
     const s = createSession()
     handle('add stim favorite: rocking', s)
     expect(S().stimFavs).toContain('rocking')
@@ -68,6 +75,7 @@ describe('wellbeing catalog', () => {
     expect(S().hyperfixation).toBeNull()
   })
   it('scroll + units', () => {
+    // T-IR-05
     useAppStore.setState({ scrollTimeMs: 600000 })
     expect(handle('how long have I been scrolling', createSession()).reply).toBe('Scroll time: 10 min.')
     handle('reset scroll time', createSession())
@@ -76,6 +84,7 @@ describe('wellbeing catalog', () => {
     expect(S().units).toBe('metric')
   })
   it('examples route to their own intent', () => {
+    // T-IR-04b
     for (const it of wellbeingIntents)
       for (const ex of it.examples) {
         const p = parseIntent(ex)
