@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, type CSSProperties } from 'react'
 import { useAppStore } from '../../store/useAppStore'
-import { buildResponse } from '../../services/dialogue'
-import { useSelfContext } from '../../hooks/useSelfContext'
 import type { DayPart } from '../../types'
 import { bodyDoubleScenes } from '../character/art/openai-scenes'
+import CharacterChat from '../character/CharacterChat'
 import { useReaction } from '../character/useReaction'
 import { REACTION_BURST } from '../character/reactions'
 import '../character/character.css'
@@ -24,20 +23,10 @@ export default function CharacterTile() {
   const dayPart = useAppStore((s) => s.dayPart)
   const characterSpeech = useAppStore((s) => s.characterSpeech)
   const setCharacterState = useAppStore((s) => s.setCharacterState)
-  const speak = useAppStore((s) => s.speak)
   const clearSpeech = useAppStore((s) => s.clearSpeech)
   const timers = useAppStore((s) => s.timers)
-  const medications = useAppStore((s) => s.medications)
-  const goals = useAppStore((s) => s.goals)
-  const scrollTimeMs = useAppStore((s) => s.scrollTimeMs)
-  const lastActivity = useAppStore((s) => s.lastActivity)
-  const self = useSelfContext()
-  const createTimer = useAppStore((s) => s.createTimer)
 
   const { reaction, seq } = useReaction()
-  const [listening, setListening] = useState(false)
-  const [input, setInput] = useState('')
-  const inputRef = useRef<HTMLInputElement>(null)
 
   const anyRunning = timers.some((timer) => timer.status === 'running')
   const effectiveState = characterState === 'idle' && anyRunning ? 'working' : characterState
@@ -51,41 +40,6 @@ export default function CharacterTile() {
     }, ms)
     return () => clearTimeout(timeout)
   }, [characterSpeech, clearSpeech, setCharacterState, anyRunning])
-
-  useEffect(() => {
-    if (listening) inputRef.current?.focus()
-  }, [listening])
-
-  function openTalk() {
-    setListening(true)
-    setCharacterState('listening')
-  }
-
-  function closeTalk() {
-    setListening(false)
-    setInput('')
-    setCharacterState(anyRunning ? 'working' : 'idle')
-  }
-
-  function submit() {
-    const text = input.trim()
-    if (!text) {
-      closeTalk()
-      return
-    }
-
-    const result = buildResponse(text, { timers, medications, goals, scrollTimeMs, lastActivity, self })
-    setInput('')
-    setListening(false)
-    setCharacterState('thinking')
-
-    setTimeout(() => {
-      if (result.action === 'timer' && result.durationMin) {
-        createTimer(result.label || 'focus', result.durationMin)
-      }
-      speak(result.text)
-    }, 550)
-  }
 
   return (
     <div
@@ -115,27 +69,7 @@ export default function CharacterTile() {
 
       {characterSpeech && <div className="char-speech">{characterSpeech}</div>}
 
-      {listening ? (
-        <div className="char-input-row">
-          <input
-            ref={inputRef}
-            value={input}
-            onChange={(event) => setInput(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') submit()
-              if (event.key === 'Escape') closeTalk()
-            }}
-            placeholder='Try "start a 25 minute timer called report draft"'
-          />
-          <button className="btn btn-primary btn-sm" onClick={submit}>
-            Say
-          </button>
-        </div>
-      ) : (
-        <button className="tap-to-talk" onClick={openTalk}>
-          Tap to talk
-        </button>
-      )}
+      <CharacterChat />
     </div>
   )
 }

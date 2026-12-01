@@ -83,7 +83,7 @@ export const timerIntents: Intent[] = [
     },
     run: (s) => {
       st().createTimer(String(s.label), Number(s.minutes))
-      return `Timer set: ${s.label}, ${fmtMin(Number(s.minutes))} min.`
+      return `${fmtMin(Number(s.minutes))} minute timer started for ${s.label}.`
     },
   },
   {

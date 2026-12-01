@@ -5,13 +5,14 @@ import { useAiSettings } from '../services/chat/aiSettings'
 import { buildRemotePayload } from '../services/chat/remote'
 import { buildRequest } from '../services/chat/selfRequest'
 
+const realFetch = globalThis.fetch
 beforeEach(() => {
   localStorage.clear()
   useAiSettings.setState({ token: null, optIn: false })
 })
 afterEach(() => {
   cleanup()
-  vi.unstubAllGlobals()
+  vi.stubGlobal('fetch', realFetch)
 })
 
 describe('AiSettingsPanel', () => {
