@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useAppStore } from '../store/useAppStore'
 import { useAiSettings } from '../services/chat/aiSettings'
 import { registerKey, removeKey } from '../services/chat/keyOnboarding'
 import { buildRemotePayload } from '../services/chat/remote'
+import { listOllamaModels } from '../services/chat/ollama'
 import { buildRequest } from '../services/chat/selfRequest'
 
 export default function AiSettingsPanel() {
@@ -10,10 +11,16 @@ export default function AiSettingsPanel() {
   const token = useAiSettings((s) => s.token)
   const optIn = useAiSettings((s) => s.optIn)
   const setOptIn = useAiSettings((s) => s.setOptIn)
+  const backend = useAiSettings((s) => s.backend)
+  const setBackend = useAiSettings((s) => s.setBackend)
+  const ollamaModel = useAiSettings((s) => s.ollamaModel)
+  const setOllamaModel = useAiSettings((s) => s.setOllamaModel)
   const [key, setKey] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [preview, setPreview] = useState<string | null>(null)
+  const [models, setModels] = useState<string[]>([])
+  const [ollamaStatus, setOllamaStatus] = useState('')
 
   async function save() {
     setBusy(true)
@@ -27,6 +34,21 @@ export default function AiSettingsPanel() {
   function showPreview() {
     setPreview(JSON.stringify(buildRemotePayload(buildRequest('<your message here>')), null, 2))
   }
+
+  async function refreshModels() {
+    setOllamaStatus('')
+    try {
+      const list = await listOllamaModels()
+      setModels(list)
+      if (list.length && !ollamaModel) setOllamaModel(list[0])
+    } catch {
+      setOllamaStatus('Could not reach Ollama at http://localhost:11434')
+    }
+  }
+
+  useEffect(() => {
+    if (backend === 'ollama') void refreshModels()
+  }, [backend])
 
   return (
     <>
@@ -44,54 +66,91 @@ export default function AiSettingsPanel() {
             what the local commands cannot.
           </div>
 
-          <div className="com-sub">If on, each AI reply sends exactly this:</div>
-          <ul>
-            <li>your message</li>
-            <li>the last 10 turns of this chat</li>
-            <li>a short summary of who/where you are: current goals, running timers, time of day</li>
-          </ul>
-          <div className="com-sub">
-            Not sent: activity log, food, weight, body scan, trust graph. Your key is stored on the proxy server, never in this
-            browser. This browser keeps only a random token.
+          <div className="com-sub">AI provider:</div>
+          <div role="radiogroup" aria-label="AI provider">
+            <label>
+              <input type="radio" name="ai-backend" checked={backend === 'remote'} onChange={() => setBackend('remote')} />{' '}
+              Claude (cloud)
+            </label>
+            <label>
+              <input type="radio" name="ai-backend" checked={backend === 'ollama'} onChange={() => setBackend('ollama')} />{' '}
+              Ollama (this device)
+            </label>
           </div>
 
-          {!token ? (
-            <div>
-              <label htmlFor="ai-key">API key</label>
-              <input
-                id="ai-key"
-                type="password"
-                autoComplete="off"
-                value={key}
-                onChange={(e) => setKey(e.target.value)}
-              />
-              <button className="btn btn-sm" disabled={busy || !key.trim()} onClick={save}>
-                Save key
-              </button>
+          {backend === 'remote' && (
+            <>
+              <div className="com-sub">If on, each AI reply sends exactly this:</div>
+              <ul>
+                <li>your message</li>
+                <li>the last 10 turns of this chat</li>
+                <li>a short summary of who/where you are: current goals, running timers, time of day</li>
+              </ul>
               <div className="com-sub">
-                Saving a key stores it on the proxy server. It won&apos;t switch AI chat on — tick &ldquo;Use AI chat&rdquo; after saving to
-                enable AI replies.
+                Not sent: activity log, food, weight, body scan, trust graph. Your key is stored on the proxy server, never in this
+                browser. This browser keeps only a random token.
               </div>
-              {error && <div role="alert">{error}</div>}
-            </div>
-          ) : (
-            <div>
+
+              {!token ? (
+                <div>
+                  <label htmlFor="ai-key">API key</label>
+                  <input id="ai-key" type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} />
+                  <button className="btn btn-sm" disabled={busy || !key.trim()} onClick={save}>
+                    Save key
+                  </button>
+                  <div className="com-sub">
+                    Saving a key stores it on the proxy server. It won&apos;t switch AI chat on — tick &ldquo;Use AI chat&rdquo; after saving to
+                    enable AI replies.
+                  </div>
+                  {error && <div role="alert">{error}</div>}
+                </div>
+              ) : (
+                <div>
+                  <label>
+                    <input type="checkbox" checked={optIn} onChange={(e) => setOptIn(e.target.checked)} /> Use AI chat
+                  </label>
+                  <button className="btn btn-ghost btn-sm" onClick={() => void removeKey()}>
+                    Remove key
+                  </button>
+                </div>
+              )}
+
+              <button className="btn btn-ghost btn-sm" onClick={showPreview}>
+                Preview payload
+              </button>
+              {preview && (
+                <pre data-testid="payload-preview" style={{ whiteSpace: 'pre-wrap', fontSize: 11 }}>
+                  {preview}
+                </pre>
+              )}
+            </>
+          )}
+
+          {backend === 'ollama' && (
+            <>
+              <div className="com-sub">
+                Runs a local model via Ollama at http://localhost:11434. Nothing leaves this device. Start Ollama and pull a model
+                first (e.g. `ollama run mistral`).
+              </div>
+
+              <label htmlFor="ollama-model">Model</label>
+              <select id="ollama-model" value={ollamaModel} onChange={(e) => setOllamaModel(e.target.value)}>
+                {ollamaModel && !models.includes(ollamaModel) && <option value={ollamaModel}>{ollamaModel}</option>}
+                {models.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+              <button className="btn btn-ghost btn-sm" onClick={() => void refreshModels()}>
+                Refresh models
+              </button>
+              {ollamaStatus && <div role="alert">{ollamaStatus}</div>}
+
               <label>
                 <input type="checkbox" checked={optIn} onChange={(e) => setOptIn(e.target.checked)} /> Use AI chat
               </label>
-              <button className="btn btn-ghost btn-sm" onClick={() => void removeKey()}>
-                Remove key
-              </button>
-            </div>
-          )}
-
-          <button className="btn btn-ghost btn-sm" onClick={showPreview}>
-            Preview payload
-          </button>
-          {preview && (
-            <pre data-testid="payload-preview" style={{ whiteSpace: 'pre-wrap', fontSize: 11 }}>
-              {preview}
-            </pre>
+            </>
           )}
         </div>
       </div>

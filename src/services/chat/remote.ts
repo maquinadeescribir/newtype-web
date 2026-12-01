@@ -2,20 +2,15 @@ import { CHAT_LIMITS, isRemoteChatResponse, type ChatProvider, type ChatReply, t
 import { renderMonologue } from '../self'
 import { useAiSettings } from './aiSettings'
 import { LocalProvider } from './local'
+import { OllamaProvider } from './ollama'
+import { SYSTEM_PROMPT } from './prompt'
 import { say } from './router'
 
 export const WORKER_BASE = 'https://saw-proxy.neurospicyass.workers.dev'
 export const CHAT_URL = `${WORKER_BASE}/api/llm/chat`
 export const KEY_URL = `${WORKER_BASE}/api/llm/key`
 
-/** Awareness lives ONLY here (remote prompt). Never rendered on screen. */
-export const SYSTEM_PROMPT = [
-  'You are Saw, a body-double companion for a founder who is autistic and has ADHD.',
-  'Be literal, concrete and brief: 280 characters or fewer.',
-  'No small talk, no praise, no motivational phrases, no emoji.',
-  'Say "routine" instead of any word for medication.',
-  'If unsure, say so plainly. Never invent sources.',
-].join(' ')
+export { SYSTEM_PROMPT }
 
 const online = () => typeof navigator === 'undefined' || navigator.onLine !== false
 
@@ -84,7 +79,9 @@ export class RemoteProvider implements ChatProvider {
 }
 
 export function selectProvider(deps: RemoteDeps = {}): ChatProvider {
-  const { token, optIn } = useAiSettings.getState()
-  if (token && optIn && online()) return new RemoteProvider(deps)
+  const { token, optIn, backend } = useAiSettings.getState()
+  if (!optIn) return new LocalProvider()
+  if (backend === 'ollama') return new OllamaProvider()
+  if (token && online()) return new RemoteProvider(deps)
   return new LocalProvider()
 }

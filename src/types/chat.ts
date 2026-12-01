@@ -1,7 +1,7 @@
 import type { SelfContext } from '../services/self'
 
 export type ChatRole = 'user' | 'assistant'
-export type ReplySource = 'router' | 'local' | 'remote'
+export type ReplySource = 'router' | 'local' | 'remote' | 'ollama'
 
 export const CHAT_LIMITS = {
   CONFIDENCE: 0.6,
@@ -44,7 +44,7 @@ export interface ChatRequest {
 }
 
 export interface ChatProvider {
-  id: 'local' | 'remote'
+  id: 'local' | 'remote' | 'ollama'
   available(): Promise<boolean>
   chat(req: ChatRequest, signal?: AbortSignal): Promise<ChatReply>
 }
