@@ -50,6 +50,10 @@ describe('core intents', () => {
     expect(r.kind).toBe('clarify')
     expect(useAppStore.getState().waterLog).toEqual({})
   })
+  it('T-IR-ctx: nothing logged yet -> "Nothing logged yet."', () => {
+    useAppStore.setState({ log: [], lastActivity: '', lastActivityAt: null } as never)
+    expect(handle('what was I doing?', createSession()).reply).toBe('Nothing logged yet.')
+  })
   it('self-context answer is short and stealth', () => {
     const r = handle('what was I doing', createSession())
     expect(r.reply.length).toBeLessThanOrEqual(280)

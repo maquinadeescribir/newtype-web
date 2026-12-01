@@ -69,6 +69,12 @@ describe('timer intents', () => {
     expect(run('resume the repor timer').reply).toBe('Resumed report draft.')
     expect(timers()[0].status).toBe('running')
   })
+  it('T-IR-11b: typo "pause the repor timer" matches "report draft"', () => {
+    useAppStore.getState().createTimer('report draft', 25)
+    useAppStore.getState().createTimer('lunch', 25)
+    expect(run('pause the repor timer').reply).toBe('Paused report draft.')
+    expect(timers().filter((t) => t.status === 'paused').map((t) => t.label)).toEqual(['report draft'])
+  })
   it('pause with several timers asks which; choosing by number acts', () => {
     useAppStore.getState().createTimer('alpha', 5)
     useAppStore.getState().createTimer('beta', 5)

@@ -79,6 +79,7 @@ export const coreIntents: Intent[] = [
     match: (n) => (/^(?:what|where)(?:'s| is| was| am| were)?\s*(?:i|next|going on)?\s*(?:doing|up|next)?\??$/i.test(n.clean) || /\b(?:what (?:was|am) i doing|where was i|catch me up|what'?s next)\b/i.test(n.clean) ? { score: 0.9, slots: {} } : null),
     run: () => {
       const s = st()
+      if (!s.log.length && !s.lastActivity) return 'Nothing logged yet.'
       const ctx = buildSelfContext({
         log: s.log, characterState: s.characterState, lastActivity: s.lastActivity, lastActivityAt: s.lastActivityAt,
         dayPart: s.dayPart, goals: s.goals, medications: s.medications, leaveTime: s.leaveTime, timers: s.timers,

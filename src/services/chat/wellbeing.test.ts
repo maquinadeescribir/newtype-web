@@ -35,6 +35,16 @@ describe('wellbeing catalog', () => {
     handle("I'm overloaded", createSession())
     expect(S().activePanel).toBe('ayudame')
   })
+  it('T-IR-ayu: panicking opens ayudame with panic step 1', () => {
+    const o = handle("I'm panicking", createSession())
+    expect(S().activePanel).toBe('ayudame')
+    expect(o.reply).toContain('This is a false alarm')
+  })
+  it('T-IR-ayu: "shutting down" opens ayudame with shutdown step 1', () => {
+    const o = handle('shutting down', createSession())
+    expect(S().activePanel).toBe('ayudame')
+    expect(o.reply).toContain('Permission to stop')
+  })
   it('good thing / deed / toggle', () => {
     const s = createSession()
     handle('good thing: shipped the build', s)

@@ -1,4 +1,5 @@
 import { BODY_PARTS, FEELINGS } from '../../../data/body'
+import { AYUDA_MODES } from '../../../data/ayudame'
 import { ENV_FACTORS } from '../../../data/env'
 import type { Check, ChoiceOption, Intent } from '../types'
 import { cleanLabel, fail, findByName, okc, st } from './util'
@@ -97,14 +98,20 @@ const envIntents: Intent[] = [
 ]
 
 // ---- support, good things, deeds ----
+const AYUDA_WORDS: [string, RegExp][] = [
+  ['panic', /\bpanic/i], ['shutdown', /\bshut(?:down| ?ting down)\b/i], ['overload', /\boverload/i], ['anxiety', /\banxi/i],
+  ['dissociation', /\bdissociat/i], ['rage', /\brage\b/i],
+]
+const ayudaModeFor = (clean: string): string | undefined => AYUDA_WORDS.find(([, re]) => re.test(clean))?.[0]
 const ayudame: Intent = {
   id: 'ayudame.open',
   tiles: ['ayudame'],
   examples: ["I'm overloaded", 'having a panic attack', "I'm shutting down", 'I need help, meltdown'],
-  match: (n) => (/\b(?:overload(?:ed)?|overwhelm(?:ed)?|panic(?:king)?|anxiety|anxious|shutdown|shutting down|meltdown|dissociat\w*|spiral(?:ing)?)\b/i.test(n.clean) ? { score: 0.86, slots: {} } : null),
-  run: () => {
+  match: (n) => (/\b(?:overload(?:ed)?|overwhelm(?:ed)?|panic(?:king)?|anxiety|anxious|shutdown|shutting down|meltdown|dissociat\w*|spiral(?:ing)?)\b/i.test(n.clean) ? { score: 0.86, slots: { mode: ayudaModeFor(n.clean) } } : null),
+  run: (s) => {
     st().setActivePanel('ayudame')
-    return 'Opening Ayudame.'
+    const step = AYUDA_MODES.find((m) => m.id === s.mode)?.steps[0]
+    return step ? `Opening Ayudame. Step 1: ${step}` : 'Opening Ayudame.'
   },
 }
 
