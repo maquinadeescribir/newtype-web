@@ -163,6 +163,7 @@ export type TrustGraphErrorCode =
   | 'invalid-axis'
   | 'uncertainty-required'
   | 'unknown-person'
+  | 'invalid-domain'
   | 'self-edge'
   | 'duplicate-id'
   | 'cannot-remove-self'

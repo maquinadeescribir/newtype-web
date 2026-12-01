@@ -79,6 +79,14 @@ function requireId(id: unknown, what: string): string {
   return id
 }
 
+function requireDomains(ids: readonly unknown[], taxonomy: Domain[] | null | undefined): void {
+  if (taxonomy === null) return
+  const known = new Set((taxonomy ?? DEFAULT_TAXONOMY).map((d) => d.id))
+  for (const d of ids) {
+    if (typeof d !== 'string' || !known.has(d)) throw new TrustGraphError('invalid-domain', `unknown domain: ${String(d)}`)
+  }
+}
+
 function requireUnit(value: unknown, name: string): number {
   if (!isUnit(value)) {
     throw new TrustGraphError('axis-out-of-range', `${name} must be a finite number in [0,1], got ${String(value)}`)
@@ -123,33 +131,42 @@ export function createPerson(input: { id: string; name: string; kind?: PersonKin
   return { id, name: input.name, kind, referral: null, domains: {} }
 }
 
-export function createClaim(input: {
-  id: string
-  text: string
-  domains: DomainId[]
-  sourceId: string
-  credential?: Credential
-}): Claim {
+/** `taxonomy` defaults to DEFAULT_TAXONOMY; pass `null` to skip the domain-id check (rehydrate). */
+export function createClaim(
+  input: {
+    id: string
+    text: string
+    domains: DomainId[]
+    sourceId: string
+    credential?: Credential
+  },
+  taxonomy?: Domain[] | null,
+): Claim {
   const id = requireId(input.id, 'claim')
   if (!Array.isArray(input.domains) || input.domains.length === 0) {
     throw new TrustGraphError('claim-needs-domain', 'a claim needs at least one domain')
   }
+  requireDomains(input.domains, taxonomy)
   const claim: Claim = { id, text: input.text, domains: [...input.domains], sourceId: requireId(input.sourceId, 'source') }
   if (input.credential !== undefined) claim.credential = input.credential
   return claim
 }
 
-export function createEdge(input: {
-  id: string
-  from: string
-  to: string
-  domain: DomainId
-  weight: number
-  uncertainty?: number
-  kind?: EdgeKind
-}): Edge {
+export function createEdge(
+  input: {
+    id: string
+    from: string
+    to: string
+    domain: DomainId
+    weight: number
+    uncertainty?: number
+    kind?: EdgeKind
+  },
+  taxonomy?: Domain[] | null,
+): Edge {
   const id = requireId(input.id, 'edge')
   if (input.from === input.to) throw new TrustGraphError('self-edge', 'an edge may not connect a node to itself')
+  requireDomains([input.domain], taxonomy)
   return {
     id,
     from: requireId(input.from, 'edge.from'),
@@ -281,9 +298,13 @@ interface ReferralInfo {
   referrerAlignment: number | null
 }
 
+/** The user's own node is implicit (never stored); a referral via SELF_ID resolves to full trust, alignment 1. */
+const SELF_REFERRER: Person = { id: SELF_ID, name: SELF_ID, kind: 'person', referral: null, domains: {} }
+
 function referrerOf(g: TrustGraphData, person: Person | undefined, c: Cfg, depth: number): Person | null {
   const ref = person?.referral
   if (!person || !ref || ref.via === person.id || depth >= c.maxReferralDepth) return null
+  if (ref.via === SELF_ID) return SELF_REFERRER
   return g.people[ref.via] ?? null
 }
 
@@ -303,6 +324,9 @@ function weightEffFor(person: Person, rec: DomainRecord | null, c: Cfg): number 
 function referralInfo(g: TrustGraphData, person: Person, d: DomainId, c: Cfg, depth: number): ReferralInfo | null {
   const referrer = referrerOf(g, person, c, depth)
   if (!referrer) return null
+  if (referrer === SELF_REFERRER) {
+    return { weightEff: weightEffFor(person, recordOf(person, d), c), referrerTrust: 1, referrerAlignment: 1 }
+  }
   const rt = trustInternal(g, referrer.id, d, c, depth + 1)
   return {
     weightEff: weightEffFor(person, recordOf(person, d), c),
@@ -377,7 +401,12 @@ function resolveInternal(g: TrustGraphData, id: string, d: DomainId, c: Cfg, dep
 
   // 4. nearest related domain x similarity
   if (person) {
-    const near = getNearestDomain(d, Object.keys(person.domains), c.taxonomy)
+    // stub records (no competence and no care) must not shadow a real related record
+    const usable = Object.keys(person.domains).filter((k) => {
+      const r = person.domains[k]
+      return r.competence !== null || r.care !== null
+    })
+    const near = getNearestDomain(d, usable, c.taxonomy)
     const nrec = near ? person.domains[near.domainId] : undefined
     if (near && nrec) {
       const raw = nrec.competence ?? (nrec.care !== null ? competencePrior(nrec.care, c.careExponent) : null)
@@ -409,6 +438,7 @@ function provenanceInternal(g: TrustGraphData, id: string, d: DomainId, c: Cfg, 
   const person = g.people[id]
   const referrer = referrerOf(g, person, c, depth)
   if (!person || !referrer) return 1
+  if (referrer === SELF_REFERRER) return 1
   const w = weightEffFor(person, recordOf(person, d), c)
   const a = resolveInternal(g, referrer.id, d, c, depth + 1).alignment ?? UNKNOWN_ALIGNMENT_NEUTRAL
   return clamp01(1 - w * (1 - a))

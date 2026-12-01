@@ -19,7 +19,7 @@ import {
   withDirectEvidence,
 } from './trust'
 import { DEFAULT_TAXONOMY } from '../constants/domains'
-import { SELF_ID } from '../constants/trust'
+import { CARE_GATE_THRESHOLD, OVERLAY_HIGH, OVERLAY_LOW, RANK_ALPHA, SELF_ID } from '../constants/trust'
 import { TrustGraphError } from '../types/trust'
 import type { Claim, DomainRecordInput, Edge, Person, Referral, TrustGraphData } from '../types/trust'
 
@@ -89,9 +89,9 @@ describe('constructors / validateAxes (AC-1, AC-2)', () => {
   })
   it('T05 edge weight / uncertainty range + self edge', () => {
     for (const w of [-0.1, 1.1, NaN]) {
-      expect(code(() => createEdge({ id: 'e', from: 'a', to: 'b', domain: 'm', weight: w }))).toBe('axis-out-of-range')
+      expect(code(() => createEdge({ id: 'e', from: 'a', to: 'b', domain: 'math', weight: w }))).toBe('axis-out-of-range')
     }
-    expect(code(() => createEdge({ id: 'e', from: 'a', to: 'a', domain: 'm', weight: 0.5 }))).toBe('self-edge')
+    expect(code(() => createEdge({ id: 'e', from: 'a', to: 'a', domain: 'math', weight: 0.5 }))).toBe('self-edge')
   })
   it('T07 validateAxes accepts valid record', () => {
     expect(validateAxes({ competence: 0.9, care: 0.8, alignment: 0.7, uncertainty: 0.15 })).toEqual({
@@ -534,7 +534,7 @@ describe('ranking (AC-9..AC-11)', () => {
     const out = rankClaims(g, claims)
     const dt = performance.now() - t0
     expect(out).toHaveLength(100)
-    expect(dt).toBeLessThan(1000)
+    expect(dt).toBeLessThan(100)
   })
 })
 
@@ -564,5 +564,105 @@ describe('alignment overlay (AC-12)', () => {
   it('uses custom taxonomy option without error', () => {
     const g = graph({ dad: { rec: { math: full(0.9, 0.9, 0.8, 0.15) } } })
     expect(trustScore(g, 'dad', 'math', { taxonomy: DEFAULT_TAXONOMY }).score).toBeCloseTo(0.765, 4)
+  })
+})
+
+// ------------------------------------------------------------------ hardening / BSA coverage gaps
+describe('hardening: engine fixes', () => {
+  it('AC-10 stub record does not shadow a real related record (music c=.8 + empty hip-hop stub)', () => {
+    const g = graph({ p: { rec: { music: full(0.8, null, null, 0.2), 'music/hip-hop': {} } } })
+    const r = resolveRecord(g, 'p', 'music/hip-hop')
+    expect(r.source).toBe('nearest-domain')
+    expect(r.competence).toBeCloseTo(0.4, 4)
+  })
+  it('AC-9 self-referral via me is computed (trust 1, alignment 1), not silently ignored', () => {
+    const g = graph({ x: { referral: { via: SELF_ID, weight: 0.8, axis: 'alignment' } } })
+    const r = resolveRecord(g, 'x', 'math')
+    expect(r.source).toBe('referral-prior')
+    expect(r.competence).toBeCloseTo(0.8, 4)
+    expect(provenance(g, 'x', 'math')).toBeCloseTo(1, 4)
+    expect(trustScore(g, 'x', 'math').score).toBeCloseTo(0.4, 4)
+  })
+  it('AC-5 createEdge / createClaim reject unknown domain ids', () => {
+    expect(code(() => createEdge({ id: 'e', from: 'a', to: 'b', domain: 'nope', weight: 0.5 }))).toBe('invalid-domain')
+    expect(code(() => createClaim({ id: 'c', text: 't', domains: ['math', 'nope'], sourceId: 'p' }))).toBe('invalid-domain')
+    expect(code(() => createClaim({ id: 'c', text: 't', domains: ['math'], sourceId: 'p' }))).toBeUndefined()
+  })
+})
+
+describe('hardening: BSA coverage gaps (engine)', () => {
+  const dad = () => graph({ dad: { rec: { math: full(0.9, 0.8, 0.7, 0.15), history: full(0.3, 0.2, 0.5, 0.4) } } })
+  const claim = (credential: Claim['credential'], domains = ['math'], sourceId = 'dad'): Claim =>
+    createClaim({ id: `c-${String(credential)}`, text: 't', domains, sourceId, credential })
+
+  it('T51 no global trust accessor; math 0.9 and hip-hop 0.1 are independent', async () => {
+    const mod = await import('./trust')
+    expect('globalTrust' in mod).toBe(false)
+    const g = graph({ p: { rec: { math: full(0.9, null, null, 0), 'music/hip-hop': full(0.1, null, null, 0) } } })
+    expect(trustScore(g, 'p', 'math').score).toBeCloseTo(0.9, 4)
+    expect(trustScore(g, 'p', 'music/hip-hop').score).toBeCloseTo(0.1, 4)
+  })
+  it('T52 mathematician rap take -> T=0 (rank is evidence only)', () => {
+    const g = graph({ m: { rec: { math: full(1.0, null, null, 0) } } })
+    expect(trustScore(g, 'm', 'music/hip-hop').score).toBe(0)
+    const r = rankClaim(g, claim('anecdote', ['music/hip-hop'], 'm'))
+    expect(r.trust).toBe(0)
+    expect(r.rank as number).toBeCloseTo(0.7 * 0.3, 4)
+  })
+  it('T55 per-hop similarity: 0.8 x 0.5 x 0.5 x 1 = 0.2', () => {
+    const g = graph({ a: {}, b: {} }, [
+      [SELF_ID, 'a', 'music', 0.8],
+      ['a', 'b', 'music/hip-hop', 0.5],
+    ])
+    const v = viaTrust(g, SELF_ID, 'b', 'music/hip-hop')
+    expect(v.trust).toBeCloseTo(0.2, 4)
+  })
+  it('T70 expert-opinion claim at T=0.765 ranks 0.6495', () => {
+    expect(rankClaim(dad(), claim('expert-opinion')).rank as number).toBeCloseTo(0.6495, 4)
+  })
+  it('T71 social-post claim at T=0.765 ranks 0.2995; credential ordering at fixed T', () => {
+    const g = dad()
+    const rank = (c: Claim['credential']) => rankClaim(g, claim(c)).rank as number
+    expect(rank('social-post')).toBeCloseTo(0.2995, 4)
+    expect(rank('rct')).toBeGreaterThan(rank('expert-opinion'))
+    expect(rank('expert-opinion')).toBeGreaterThan(rank('social-post'))
+  })
+  it('T77 custom careGateThreshold 0.5: dad/history gated, dad/math consulted', () => {
+    const g = dad()
+    expect(trustScore(g, 'dad', 'history', { careGateThreshold: 0.5 }).consulted).toBe(false)
+    expect(trustScore(g, 'dad', 'math', { careGateThreshold: 0.5 }).consulted).toBe(true)
+  })
+  it('T83 overlay boundaries are inclusive; exported thresholds', () => {
+    expect(OVERLAY_HIGH).toBe(0.7)
+    expect(OVERLAY_LOW).toBe(0.3)
+    expect(alignmentOverlay(0.7, 0.3)).toBe('high-credibility-off-team')
+    expect(alignmentOverlay(0.3, 0.7)).toBe('on-team-weak')
+  })
+  it('T84 rankClaims order is unchanged across alignment 0 / 0.5 / 1 / null', () => {
+    const orders = [0, 0.5, 1, null].map((al) => {
+      const g = graph({
+        a: { rec: { math: full(0.9, 0.9, al, 0.1) } },
+        b: { rec: { math: full(0.6, 0.9, al, 0.1) } },
+        c: { rec: { math: full(0.3, 0.9, al, 0.1) } },
+      })
+      const cs = ['c', 'a', 'b'].map((id) => createClaim({ id: `k${id}`, text: 't', domains: ['math'], sourceId: id, credential: 'anecdote' }))
+      return rankClaims(g, cs).map((r) => r.claimId)
+    })
+    for (const o of orders) expect(o).toEqual(['ka', 'kb', 'kc'])
+  })
+  it('T68 defaults: RANK_ALPHA=0.7 and CARE_GATE_THRESHOLD=0.1 apply with no options', () => {
+    expect(RANK_ALPHA).toBe(0.7)
+    expect(CARE_GATE_THRESHOLD).toBe(0.1)
+    const g = graph({
+      ok: { rec: { math: full(0.5, 0.1, null, 0) } },
+      low: { rec: { math: full(0.5, 0.09, null, 0) } },
+    })
+    expect(rankClaim(g, claim('rct', ['math'], 'ok')).rank as number).toBeCloseTo(0.7 * 1 + 0.3 * 0.5, 4)
+    expect(trustScore(g, 'low', 'math').consulted).toBe(false)
+  })
+  it('T23 rankClaim on an orphan claim (removed source) does not throw', () => {
+    const r = rankClaim(graph({}), claim('anecdote', ['math'], 'gone'))
+    expect(r.trust).toBe(0)
+    expect(r.rank as number).toBeCloseTo(0.21, 4)
   })
 })

@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { SELF_ID, TRUST_STORAGE_KEY, TRUST_STORAGE_VERSION } from '../constants/trust'
+import { PERSON_KINDS, SELF_ID, TRUST_STORAGE_KEY, TRUST_STORAGE_VERSION } from '../constants/trust'
 import {
   createClaim,
   createEdge,
@@ -40,6 +40,69 @@ interface TrustGraphState {
 
 const emptyData = (): Pick<TrustGraphState, 'people' | 'edges' | 'claims'> => ({ people: {}, edges: {}, claims: {} })
 
+const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
+
+function sanitizePerson(key: string, raw: unknown): Person | null {
+  if (!isObj(raw) || typeof raw.name !== 'string') return null
+  const kind = raw.kind ?? 'person'
+  if (typeof kind !== 'string' || !(PERSON_KINDS as readonly string[]).includes(kind)) return null
+  let referral: Referral | null = null
+  if (isObj(raw.referral)) {
+    try {
+      referral = validateReferral(key, raw.referral as unknown as Referral)
+    } catch {
+      referral = null
+    }
+  }
+  const domains: Person['domains'] = {}
+  if (isObj(raw.domains)) {
+    for (const [d, r] of Object.entries(raw.domains)) {
+      if (!isObj(r)) continue
+      try {
+        domains[d] = validateAxes(r as DomainRecordInput)
+      } catch {
+        /* drop invalid record */
+      }
+    }
+  }
+  return { id: key, name: raw.name, kind: kind as PersonKind, referral, domains }
+}
+
+/** Defensive rehydrate: never throws; drops invalid entries, coerces missing `domains` to {}. */
+export function sanitizeGraph(persisted: unknown): Pick<TrustGraphState, 'people' | 'edges' | 'claims'> {
+  const out = emptyData()
+  const src = isObj(persisted) ? persisted : {}
+  if (isObj(src.people)) {
+    for (const [k, v] of Object.entries(src.people)) {
+      const p = k === SELF_ID ? null : sanitizePerson(k, v)
+      if (p) out.people[k] = p
+    }
+  }
+  const known = (id: string) => id === SELF_ID || out.people[id] !== undefined
+  if (isObj(src.edges)) {
+    for (const [k, v] of Object.entries(src.edges)) {
+      if (!isObj(v)) continue
+      try {
+        const e = createEdge({ ...(v as unknown as Parameters<typeof createEdge>[0]), id: k }, null)
+        if (known(e.from) && known(e.to)) out.edges[k] = e
+      } catch {
+        /* drop invalid edge */
+      }
+    }
+  }
+  if (isObj(src.claims)) {
+    for (const [k, v] of Object.entries(src.claims)) {
+      if (!isObj(v)) continue
+      try {
+        out.claims[k] = createClaim({ ...(v as unknown as Parameters<typeof createClaim>[0]), id: k }, null)
+      } catch {
+        /* drop invalid claim */
+      }
+    }
+  }
+  return out
+}
+
 function requirePerson(people: Record<string, Person>, id: string): Person {
   const p = people[id]
   if (!p) throw new TrustGraphError('unknown-person', `unknown person: ${id}`)
@@ -76,7 +139,8 @@ export const useTrustGraphStore = create<TrustGraphState>()(
       setDomainRecord: (personId, domainId, input) => {
         const person = requirePerson(get().people, personId)
         const prev = person.domains[domainId]
-        const merged = validateAxes({ ...(prev ?? {}), ...input })
+        const defined = Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined)) as DomainRecordInput
+        const merged = validateAxes({ ...(prev ?? {}), ...defined })
         set((s) => ({
           people: { ...s.people, [personId]: { ...person, domains: { ...person.domains, [domainId]: merged } } },
         }))
@@ -123,6 +187,9 @@ export const useTrustGraphStore = create<TrustGraphState>()(
       addClaim: (input) => {
         if (get().claims[input.id]) throw new TrustGraphError('duplicate-id', `claim exists: ${input.id}`)
         const claim = createClaim(input)
+        if (claim.sourceId !== SELF_ID && !get().people[claim.sourceId]) {
+          throw new TrustGraphError('unknown-person', `unknown person: ${claim.sourceId}`)
+        }
         set((s) => ({ claims: { ...s.claims, [claim.id]: claim } }))
         return claim
       },
@@ -140,15 +207,9 @@ export const useTrustGraphStore = create<TrustGraphState>()(
       name: TRUST_STORAGE_KEY,
       version: TRUST_STORAGE_VERSION,
       partialize: (s) => ({ people: s.people, edges: s.edges, claims: s.claims }),
-      migrate: (persisted) => {
-        const p = (persisted ?? {}) as Partial<ReturnType<typeof emptyData>>
-        const isObj = (x: unknown): x is Record<string, never> => typeof x === 'object' && x !== null && !Array.isArray(x)
-        return {
-          people: isObj(p.people) ? p.people : {},
-          edges: isObj(p.edges) ? p.edges : {},
-          claims: isObj(p.claims) ? p.claims : {},
-        }
-      },
+      migrate: (persisted) => sanitizeGraph(persisted),
+      // migrate only runs on a version mismatch; merge runs on every rehydrate
+      merge: (persisted, current) => ({ ...current, ...sanitizeGraph(persisted) }),
     },
   ),
 )
