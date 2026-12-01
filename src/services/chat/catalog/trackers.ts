@@ -10,7 +10,7 @@ const STATUS = /\bhow (?:much|many)\b|\b(?:today|count|so far)\b\s*\??$/i
 function counter(kind: 'water' | 'coffee', words: RegExp, noun: string): Intent[] {
   const key = kind === 'water' ? 'waterLog' : 'coffeeLog'
   const count = () => (st()[key] as Record<string, number>)[todayKey()] ?? 0
-  const has = (n: Norm) => words.test(n.clean)
+  const has = (n: Norm) => words.test(n.clean) && !/\b(good deed|good thing|goals?|fidget|hyperfix\w*|stim|deed)\b/i.test(n.clean)
   return [
     {
       id: `${kind}.add`,
