@@ -44,6 +44,7 @@ export interface ChatRequest {
 
 export interface ChatProvider {
   id: 'local' | 'remote'
+  available(): Promise<boolean>
   chat(req: ChatRequest, signal?: AbortSignal): Promise<ChatReply>
 }
 
