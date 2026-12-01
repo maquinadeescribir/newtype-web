@@ -69,7 +69,9 @@ export class RemoteProvider implements ChatProvider {
       if (!res.ok) throw new RemoteError(`http-${res.status}`)
       const data: unknown = await res.json()
       if (!isRemoteChatResponse(data)) throw new RemoteError('bad-shape')
-      return { text: say(data.text), source: 'remote', unverified: true }
+      const text = say(data.text)
+      if (!text.trim()) throw new RemoteError('empty')
+      return { text, source: 'remote', unverified: true }
     } catch (e) {
       if (signal?.aborted && !timedOut) throw e
       if (e instanceof RemoteError) throw e
