@@ -60,9 +60,13 @@ describe('T-PR-03a no key in bundle or source', () => {
       for (const re of KEY_PATTERNS) expect(re.test(text), `${f} matches ${re}`).toBe(false)
     }
   })
-  it('dist/ has no key patterns (when built)', () => {
+  it('dist/ has no key patterns (when built)', (ctx) => {
     const dist = join(ROOT, 'dist')
-    if (!existsSync(dist)) return
+    // Precondition: needs `npm run build` first. Skip explicitly (visible in the report) rather than vacuously pass.
+    if (!existsSync(dist)) {
+      console.warn('SKIPPED: dist/ missing — run `npm run build` to enable the dist key scan')
+      return ctx.skip()
+    }
     for (const f of walk(dist)) {
       const text = readFileSync(f, 'utf8')
       for (const re of KEY_PATTERNS) expect(re.test(text), `${f} matches ${re}`).toBe(false)

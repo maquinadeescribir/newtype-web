@@ -60,13 +60,19 @@ export default function CharacterChat() {
     setCharacterState('thinking')
     const ctl = new AbortController()
     abortRef.current = ctl
-    const [reply] = await Promise.all([
-      sendMessage(text, { signal: ctl.signal }),
-      new Promise<void>((r) => setTimeout(r, THINK_MS)),
-    ])
+    let reply: Awaited<ReturnType<typeof sendMessage>> | null = null
+    try {
+      ;[reply] = await Promise.all([
+        sendMessage(text, { signal: ctl.signal }),
+        new Promise<void>((r) => setTimeout(r, THINK_MS)),
+      ])
+    } catch {
+      reply = null // sendMessage failed: nothing to speak; fall through to 'listening'
+    } finally {
+      if (alive.current) setBusy(false)
+    }
     if (!alive.current) return
-    setBusy(false)
-    if (reply.text) speak(reply.text) // state -> speaking; CharacterTile clears it back to idle
+    if (reply?.text) speak(reply.text) // state -> speaking; CharacterTile clears it back to idle
     else setCharacterState('listening')
   }
 
