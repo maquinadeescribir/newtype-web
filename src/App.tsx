@@ -20,6 +20,7 @@ import WeightPanel from './components/WeightPanel'
 import AyudamePanel from './components/AyudamePanel'
 import EdcPanel from './components/EdcPanel'
 import EnvPanel from './components/EnvPanel'
+import AiSettingsPanel from './components/AiSettingsPanel'
 import VetCheck from './components/VetCheck'
 import { useScrollIntervention } from './hooks/useScrollIntervention'
 import { HYPERFIXATION_TOPICS } from './data/hyperfixations'
@@ -72,6 +73,9 @@ export default function App() {
           <button className="btn btn-ghost btn-sm" onClick={() => setConfigOpen(true)}>
             ⚙ My Tools
           </button>
+          <button className="btn btn-ghost btn-sm" onClick={() => useAppStore.getState().setActivePanel('aisettings')}>
+            AI chat
+          </button>
         </div>
       </div>
 
@@ -106,6 +110,7 @@ export default function App() {
       {activePanel === 'ayudame' && <AyudamePanel />}
       {activePanel === 'edc' && <EdcPanel />}
       {activePanel === 'env' && <EnvPanel />}
+      {activePanel === 'aisettings' && <AiSettingsPanel />}
     </div>
   )
 }
