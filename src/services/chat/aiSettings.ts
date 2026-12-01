@@ -9,10 +9,12 @@ interface AiSettings {
   optIn: boolean
   backend: AiBackend
   ollamaModel: string
+  ollamaBase: string
   setToken: (t: string | null) => void
   setOptIn: (v: boolean) => void
   setBackend: (b: AiBackend) => void
   setOllamaModel: (m: string) => void
+  setOllamaBase: (b: string) => void
 }
 
 export const useAiSettings = create<AiSettings>()(
@@ -22,10 +24,12 @@ export const useAiSettings = create<AiSettings>()(
       optIn: false,
       backend: 'remote',
       ollamaModel: '',
+      ollamaBase: 'http://localhost:11434',
       setToken: (token) => set({ token, ...(token ? {} : { optIn: false }) }),
       setOptIn: (optIn) => set({ optIn }),
       setBackend: (backend) => set({ backend }),
       setOllamaModel: (ollamaModel) => set({ ollamaModel }),
+      setOllamaBase: (ollamaBase) => set({ ollamaBase }),
     }),
     { name: 'saw-ai', version: 1 },
   ),

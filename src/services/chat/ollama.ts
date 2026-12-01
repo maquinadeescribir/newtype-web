@@ -4,8 +4,14 @@ import { useAiSettings } from './aiSettings'
 import { SYSTEM_PROMPT } from './prompt'
 import { say } from './router'
 
-/** Ollama's local endpoint. Browser-direct (no proxy) — needs OLLAMA_ORIGINS to admit this origin. */
+/** Default Ollama endpoint. Overridable in-app: the app may run on a phone while Ollama runs on the user's computer. */
 export const OLLAMA_BASE = 'http://localhost:11434'
+
+/** The user-configured Ollama address, falling back to the localhost default. */
+export function ollamaBase(): string {
+  const b = useAiSettings.getState().ollamaBase?.trim()
+  return b || OLLAMA_BASE
+}
 
 export class OllamaError extends Error {}
 
@@ -35,7 +41,7 @@ export function buildOllamaPayload(req: ChatRequest, model: string) {
 }
 
 export async function listOllamaModels(fetchImpl: typeof fetch = fetch): Promise<string[]> {
-  const res = await fetchImpl(`${OLLAMA_BASE}/api/tags`)
+  const res = await fetchImpl(`${ollamaBase()}/api/tags`)
   if (!res.ok) throw new OllamaError(`http-${res.status}`)
   const data = (await res.json()) as { models?: { name?: string }[] }
   return (data.models ?? []).map((m) => m.name ?? '').filter(Boolean)
@@ -70,7 +76,7 @@ export class OllamaProvider implements ChatProvider {
     if (signal?.aborted) ctl.abort()
     else signal?.addEventListener('abort', onAbort)
     try {
-      const res = await f(`${OLLAMA_BASE}/api/chat`, {
+      const res = await f(`${ollamaBase()}/api/chat`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(buildOllamaPayload(req, model)),

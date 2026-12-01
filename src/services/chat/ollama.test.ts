@@ -13,7 +13,7 @@ const json = (body: unknown, status = 200) =>
   ({ ok: status >= 200 && status < 300, status, json: async () => body }) as Response
 
 beforeEach(() => {
-  useAiSettings.setState({ token: null, optIn: false, backend: 'remote', ollamaModel: '' })
+  useAiSettings.setState({ token: null, optIn: false, backend: 'remote', ollamaModel: '', ollamaBase: 'http://localhost:11434' })
 })
 
 describe('OllamaProvider', () => {
@@ -77,5 +77,20 @@ describe('OllamaProvider', () => {
     const f = vi.fn(async (..._a: unknown[]) => json({ models: [{ name: 'mistral' }, { name: 'llama3' }] }))
     expect(await listOllamaModels(f as never)).toEqual(['mistral', 'llama3'])
     expect(String(f.mock.calls[0][0])).toBe(`${OLLAMA_BASE}/api/tags`)
+  })
+
+  it('chat posts to the configured address, not localhost', async () => {
+    useAiSettings.setState({ ollamaBase: 'http://192.168.1.50:11434' })
+    const f = vi.fn(async (..._a: unknown[]) => json({ message: { role: 'assistant', content: 'ok' } }))
+    const p = new OllamaProvider({ fetchImpl: f as never, getModel: () => 'mistral' })
+    await p.chat(req())
+    expect(String(f.mock.calls[0][0])).toBe('http://192.168.1.50:11434/api/chat')
+  })
+
+  it('listOllamaModels targets the configured address', async () => {
+    useAiSettings.setState({ ollamaBase: 'http://192.168.1.50:11434' })
+    const f = vi.fn(async (..._a: unknown[]) => json({ models: [{ name: 'mistral' }] }))
+    await listOllamaModels(f as never)
+    expect(String(f.mock.calls[0][0])).toBe('http://192.168.1.50:11434/api/tags')
   })
 })

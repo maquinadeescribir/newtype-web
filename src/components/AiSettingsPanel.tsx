@@ -15,6 +15,8 @@ export default function AiSettingsPanel() {
   const setBackend = useAiSettings((s) => s.setBackend)
   const ollamaModel = useAiSettings((s) => s.ollamaModel)
   const setOllamaModel = useAiSettings((s) => s.setOllamaModel)
+  const ollamaBase = useAiSettings((s) => s.ollamaBase)
+  const setOllamaBase = useAiSettings((s) => s.setOllamaBase)
   const [key, setKey] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -42,7 +44,7 @@ export default function AiSettingsPanel() {
       setModels(list)
       if (list.length && !ollamaModel) setOllamaModel(list[0])
     } catch {
-      setOllamaStatus('Could not reach Ollama at http://localhost:11434')
+      setOllamaStatus('Could not reach Ollama. Check the address and that Ollama is running.')
     }
   }
 
@@ -74,7 +76,7 @@ export default function AiSettingsPanel() {
             </label>
             <label>
               <input type="radio" name="ai-backend" checked={backend === 'ollama'} onChange={() => setBackend('ollama')} />{' '}
-              Ollama (this device)
+              Ollama (your computer)
             </label>
           </div>
 
@@ -129,9 +131,20 @@ export default function AiSettingsPanel() {
           {backend === 'ollama' && (
             <>
               <div className="com-sub">
-                Runs a local model via Ollama at http://localhost:11434. Nothing leaves this device. Start Ollama and pull a model
-                first (e.g. `ollama run mistral`).
+                Runs on your computer via Ollama — nothing goes to the cloud. Set the address of the computer running Ollama,
+                then pull a model first (e.g. `ollama run mistral`).
               </div>
+
+              <label htmlFor="ollama-base">Ollama address</label>
+              <input
+                id="ollama-base"
+                type="text"
+                inputMode="url"
+                autoComplete="off"
+                placeholder="http://192.168.1.50:11434"
+                value={ollamaBase}
+                onChange={(e) => setOllamaBase(e.target.value)}
+              />
 
               <label htmlFor="ollama-model">Model</label>
               <select id="ollama-model" value={ollamaModel} onChange={(e) => setOllamaModel(e.target.value)}>
