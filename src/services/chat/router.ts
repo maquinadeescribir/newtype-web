@@ -177,8 +177,10 @@ export function handle(text: string, session: Session = defaultSession, intents:
     last.restore()
     return { kind: 'undone', reply: 'Undone.', intentId: last.intentId }
   }
-  const multi = n.clean.length ? parseParts(n.clean, intents) : null
-  if (multi && multi.length <= 4) {
+  const parsed = n.clean.length ? parseParts(n.clean, intents) : null
+  const multi = parsed ? parsed.slice(0, CHAT_LIMITS.MAX_MULTI) : null
+  const dropped = parsed ? parsed.length - (multi?.length ?? 0) : 0
+  if (multi) {
     const checks = multi.map((p) => runCheck(p.intent, p.slots))
     const bad = checks.findIndex((c) => !c.ok || c.confirm || multi[checks.indexOf(c)].intent.destructive)
     if (bad >= 0) return gate(multi[bad].intent, multi[bad].slots, session)
@@ -192,7 +194,8 @@ export function handle(text: string, session: Session = defaultSession, intents:
         undoable ||= o.undoable
       }
     })
-    return { kind: 'executed', reply: say(replies.join(' ')), intentId: multi.map((m) => m.intent.id).join('+'), undoable }
+    const note = dropped > 0 ? ` Only the first ${CHAT_LIMITS.MAX_MULTI} commands ran; ${dropped} ignored.` : ''
+    return { kind: 'executed', reply: say(replies.join(' '), CHAT_LIMITS.REPLY_CAP - note.length) + note, intentId: multi.map((m) => m.intent.id).join('+'), undoable }
   }
   return applyParse(parseOne(n, intents), session)
 }

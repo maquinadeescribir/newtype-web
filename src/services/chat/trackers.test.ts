@@ -43,6 +43,21 @@ describe('water / coffee', () => {
     expect(S().waterLog[todayKey()]).toBe(1)
     expect(S().coffeeLog[todayKey()]).toBe(1)
   })
+  it('T-IR-14: multi-command executes in order, reports each', () => {
+    const o = run('log water and a coffee')
+    expect(o.kind).toBe('executed')
+    expect(o.reply).toMatch(/water/i)
+    expect(o.reply).toMatch(/coffee/i)
+    expect((o as { intentId?: string }).intentId).toBe('water.add+coffee.add')
+  })
+  it('T-IR-14: a 4-command input executes only the first 3, with a note', () => {
+    const o = run('drink water, drink water, drink a coffee, drink a coffee')
+    expect(o.kind).toBe('executed')
+    expect(S().waterLog[todayKey()]).toBe(2)
+    expect(S().coffeeLog[todayKey()]).toBe(1)
+    expect(o.reply).toMatch(/first 3/i)
+    expect((o as { intentId?: string }).intentId).toBe('water.add+water.add+coffee.add')
+  })
   it('"log it" is ambiguous and asks', () => {
     // no explicit ambiguity for bare "log it": it must not mutate anything
     const o = run('log it')

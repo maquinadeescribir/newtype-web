@@ -9,6 +9,7 @@ export const CHAT_LIMITS = {
   TIMEOUT_MS: 15_000,
   TRANSCRIPT_CAP: 100,
   INPUT_CAP: 500,
+  MAX_MULTI: 3,
   REPLY_CAP: 280,
 } as const
 
