@@ -1,15 +1,13 @@
 import { CHAT_LIMITS, isRemoteChatResponse, type ChatProvider, type ChatReply, type ChatRequest, type RemoteChatRequest } from '../../types/chat'
 import { renderMonologue } from '../self'
 import { useAiSettings } from './aiSettings'
+import { CHAT_URL, KEY_URL, WORKER_BASE } from './endpoints'
 import { LocalProvider } from './local'
 import { OllamaProvider } from './ollama'
 import { SYSTEM_PROMPT } from './prompt'
 import { say } from './router'
 
-export const WORKER_BASE = 'https://saw-proxy.neurospicyass.workers.dev'
-export const CHAT_URL = `${WORKER_BASE}/api/llm/chat`
-export const KEY_URL = `${WORKER_BASE}/api/llm/key`
-
+export { CHAT_URL, KEY_URL, WORKER_BASE }
 export { SYSTEM_PROMPT }
 
 const online = () => typeof navigator === 'undefined' || navigator.onLine !== false

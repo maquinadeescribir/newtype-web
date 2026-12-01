@@ -9,12 +9,13 @@ interface AiSettings {
   optIn: boolean
   backend: AiBackend
   ollamaModel: string
-  ollamaBase: string
+  /** Opaque Bearer token that authorizes Ollama through the proxy. Never the computer's address. */
+  ollamaSecret: string
   setToken: (t: string | null) => void
   setOptIn: (v: boolean) => void
   setBackend: (b: AiBackend) => void
   setOllamaModel: (m: string) => void
-  setOllamaBase: (b: string) => void
+  setOllamaSecret: (s: string) => void
 }
 
 export const useAiSettings = create<AiSettings>()(
@@ -24,12 +25,12 @@ export const useAiSettings = create<AiSettings>()(
       optIn: false,
       backend: 'remote',
       ollamaModel: '',
-      ollamaBase: 'http://localhost:11434',
+      ollamaSecret: '',
       setToken: (token) => set({ token, ...(token ? {} : { optIn: false }) }),
       setOptIn: (optIn) => set({ optIn }),
       setBackend: (backend) => set({ backend }),
       setOllamaModel: (ollamaModel) => set({ ollamaModel }),
-      setOllamaBase: (ollamaBase) => set({ ollamaBase }),
+      setOllamaSecret: (ollamaSecret) => set({ ollamaSecret }),
     }),
     { name: 'saw-ai', version: 1 },
   ),

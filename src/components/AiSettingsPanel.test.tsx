@@ -8,7 +8,7 @@ import { buildRequest } from '../services/chat/selfRequest'
 const realFetch = globalThis.fetch
 beforeEach(() => {
   localStorage.clear()
-  useAiSettings.setState({ token: null, optIn: false })
+  useAiSettings.setState({ token: null, optIn: false, backend: 'remote' })
 })
 afterEach(() => {
   cleanup()
@@ -68,5 +68,18 @@ describe('AiSettingsPanel', () => {
     render(<AiSettingsPanel />)
     fireEvent.click(screen.getByRole('button', { name: /remove key/i }))
     await waitFor(() => expect(useAiSettings.getState().token).toBeNull())
+  })
+
+  it('ollama backend shows a proxy secret input, never the computer address', async () => {
+    const f = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ models: [] }) }))
+    vi.stubGlobal('fetch', f)
+    useAiSettings.setState({ backend: 'ollama' })
+    render(<AiSettingsPanel />)
+    const secret = screen.getByLabelText(/proxy secret/i) as HTMLInputElement
+    expect(secret.type).toBe('password')
+    expect(screen.queryByLabelText(/ollama address/i)).toBeNull()
+    fireEvent.change(secret, { target: { value: '«redacted:ollama-secret»' } })
+    expect(useAiSettings.getState().ollamaSecret).toBe('«redacted:ollama-secret»')
+    await waitFor(() => expect(f).toHaveBeenCalled())
   })
 })

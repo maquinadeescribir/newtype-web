@@ -15,8 +15,8 @@ export default function AiSettingsPanel() {
   const setBackend = useAiSettings((s) => s.setBackend)
   const ollamaModel = useAiSettings((s) => s.ollamaModel)
   const setOllamaModel = useAiSettings((s) => s.setOllamaModel)
-  const ollamaBase = useAiSettings((s) => s.ollamaBase)
-  const setOllamaBase = useAiSettings((s) => s.setOllamaBase)
+  const ollamaSecret = useAiSettings((s) => s.ollamaSecret)
+  const setOllamaSecret = useAiSettings((s) => s.setOllamaSecret)
   const [key, setKey] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -44,7 +44,7 @@ export default function AiSettingsPanel() {
       setModels(list)
       if (list.length && !ollamaModel) setOllamaModel(list[0])
     } catch {
-      setOllamaStatus('Could not reach Ollama. Check the address and that Ollama is running.')
+      setOllamaStatus('Could not reach Ollama through the proxy. Check the secret and that Ollama is running.')
     }
   }
 
@@ -131,19 +131,19 @@ export default function AiSettingsPanel() {
           {backend === 'ollama' && (
             <>
               <div className="com-sub">
-                Runs on your computer via Ollama — nothing goes to the cloud. Set the address of the computer running Ollama,
-                then pull a model first (e.g. `ollama run mistral`).
+                Runs free on your own computer via Ollama, reached through the proxy so it works like Claude. Enter the
+                shared secret the proxy gives you — never the computer's address — then pull a model first (e.g. `ollama
+                run mistral`).
               </div>
 
-              <label htmlFor="ollama-base">Ollama address</label>
+              <label htmlFor="ollama-secret">Proxy secret</label>
               <input
-                id="ollama-base"
-                type="text"
-                inputMode="url"
+                id="ollama-secret"
+                type="password"
                 autoComplete="off"
-                placeholder="http://192.168.1.50:11434"
-                value={ollamaBase}
-                onChange={(e) => setOllamaBase(e.target.value)}
+                placeholder="Opaque secret from the proxy"
+                value={ollamaSecret}
+                onChange={(e) => setOllamaSecret(e.target.value)}
               />
 
               <label htmlFor="ollama-model">Model</label>
