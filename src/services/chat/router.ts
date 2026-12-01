@@ -64,6 +64,8 @@ function parseParts(clean: string, intents: Intent[]): Extract<Parse, { type: 'i
     if (p.type !== 'intent') return null
     out.push(p)
   }
+  const ns = out.filter((p) => p.intent.noSplit).map((p) => p.intent.id)
+  if (new Set(ns).size < ns.length) return null
   return out
 }
 

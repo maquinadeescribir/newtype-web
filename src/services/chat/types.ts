@@ -34,6 +34,8 @@ export interface Intent {
   run(slots: Slots): string
   touches?: SnapKey[]
   destructive?: boolean
+  /** Free-text intents: "ate mac and cheese" must not be split on "and". */
+  noSplit?: boolean
 }
 
 export type Parse =
